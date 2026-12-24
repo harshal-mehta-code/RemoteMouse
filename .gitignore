@@ -1,8 +1,6 @@
 node_modules/
-.DS_Store
-out/
-src-tauri/target/
+target/
 dist/
-src-shared/public/client.js
+src-tauri/gen/
+.DS_Store
 .env
-.test-build/
