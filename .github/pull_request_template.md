@@ -11,16 +11,15 @@
 
 ## Cross-platform
 
-Input synthesis differs per OS, so a change validated on one platform can
-silently no-op on the other.
+Input works differently on each OS, so a change tried on one platform can
+silently do nothing on another.
 
 - [ ] Works on macOS, or is not platform-specific
 - [ ] Works on Windows, or is not platform-specific
-- [ ] If parity isn't possible, the degraded behaviour is meaningful and documented
+- [ ] If parity isn't possible, the fallback is meaningful and documented
 
 ## Protocol changes
 
 - [ ] Not applicable
-- [ ] New/changed WebSocket events are implemented **and validated** in both
-      `src-electron/server/validation.ts` and `parse_event` in
-      `src-tauri/src/network.rs`
+- [ ] `web/shared/protocol.ts` and `crates/core/src/protocol.rs` agree, and the
+      server validates anything new

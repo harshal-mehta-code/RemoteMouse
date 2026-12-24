@@ -1,106 +1,109 @@
-# 🖱️ RemoteMouse Pro
-[![Release](https://github.com/harshal-mehta-code/RemoteMouse/actions/workflows/release.yml/badge.svg)](https://github.com/harshal-mehta-code/RemoteMouse/actions/workflows/release.yml)
-[![Version](https://img.shields.io/github/v/tag/harshal-mehta-code/RemoteMouse?label=version&color=blue)](https://github.com/harshal-mehta-code/RemoteMouse/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+# RemoteMouse
 
-**RemoteMouse Pro** is a high-performance, cross-platform utility that transforms your smartphone into a premium wireless touchpad and keyboard for your computer. Built with a focus on low latency, modern aesthetics, and dual-backend flexibility.
+[![CI](https://github.com/harshal-mehta-code/RemoteMouse/actions/workflows/ci.yml/badge.svg)](https://github.com/harshal-mehta-code/RemoteMouse/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/harshal-mehta-code/RemoteMouse?label=release&color=ffcb47)](https://github.com/harshal-mehta-code/RemoteMouse/releases)
 
----
+Use your phone as a trackpad, keyboard, media remote and slide clicker for your
+computer. There is nothing to install on the phone: scan a code and its browser
+becomes the remote.
 
-## ✨ Features
-- **🚀 Dual-Backend Architecture**: Choose between the ultra-lightweight **Tauri v2** version (Rust-based) or the feature-rich **Electron** legacy version.
-- **🪄 Premium UI**: Modern glassmorphic popover design for macOS and Windows, with a responsive dark-mode mobile interface.
-- **⚡ Ultra-Low Latency**: Optimized WebSocket communication for near-zero delay between touch and cursor movement.
-- **📱 Mobile Optimized**:
-  - **Fluid Touchpad**: Support for relative movement, left/right clicks, scrolling, pinch multi-touch and more.
-  - **Keyboard Integration**: Type on your phone and watch it appear instantly on your computer.
-- **🛡️ Secure & Local**: No internet required. All communication happens over your local Wi-Fi, gated behind a 6-digit pairing PIN with brute-force lockout and idle session expiry.
+![The trackpad, media and slides screens on a phone, and the window on the computer](docs/screenshots.png)
 
----
+## Get started
 
-## 🚀 Getting Started
+1. Install RemoteMouse on your computer from
+   [Releases](https://github.com/harshal-mehta-code/RemoteMouse/releases) and
+   open it. A window appears next to the tray or menu bar icon.
+2. Put your phone on the same Wi-Fi and scan the code with its camera. No
+   camera? Open the address under the code and type the PIN.
 
-### 1. Download & Install
-Download the latest version for your platform from the [Releases](https://github.com/harshal-mehta-code/RemoteMouse/releases) page.
-- **Tauri Version**: Recommended for performance and small size (~5MB).
-- **Electron Version**: Provided for legacy compatibility.
+That is all. The phone is remembered, so next time just open the page. Adding it
+to your home screen hides the browser's bars.
 
-### 2. Connect
-1. Launch **RemoteMouse Pro** on your computer.
-2. Click the tray icon to reveal the connection QR Code.
-3. Scan the QR code with your phone (ensure you are on the same Wi-Fi).
-4. Enter the 6-digit pairing PIN shown in the popover.
-5. Start controlling!
+**On a Mac**, macOS asks for Accessibility permission the first time. Allow it in
+*System Settings → Privacy & Security → Accessibility*. There is no need to
+restart the app.
 
-> **macOS:** the first launch asks for **Accessibility** permission. Without it the
-> app connects normally but cannot move the cursor — grant it under
-> *System Settings > Privacy & Security > Accessibility*, then restart the app.
+## What it does
 
----
+| Gesture | Result |
+| --- | --- |
+| Slide one finger | Move the pointer |
+| Tap, double tap | Click, double-click |
+| Two-finger tap | Right-click |
+| Three-finger tap | Middle-click |
+| Two fingers, or one finger along the right edge | Scroll, with momentum |
+| Pinch | Zoom |
+| Tap, then hold and slide | Drag |
+| Three fingers sideways | Switch desktop |
+| Three fingers up or down | Window overview, and the desktop or app windows |
 
-## ⚠️ Common Issues & Troubleshooting
+- **Pointer** has left, middle and right buttons. Hold one with a thumb while
+  another finger moves to drag precisely.
+- **Media** plays, pauses, skips and sets the volume.
+- **Slides** has a large Next button and a timer that starts with the first slide.
+- **Keyboard** types whatever you type on the phone, including swipe typing,
+  autocorrect, dictation and emoji. Modifier keys and common shortcuts sit above
+  it. Tap a modifier to use it once, tap it twice to keep it down.
 
-### macOS "App is damaged and can't be opened"
-If you download the `.dmg` release directly from GitHub using a web browser, macOS attaches a strict quarantine flag to the file. Since this app is open-source and not signed with a paid Apple Developer certificate, macOS Gatekeeper may show an error stating the app is **"damaged and should be moved to the Trash."**
+Speeds, scroll direction and gestures can be changed in the phone's settings.
 
-**This is entirely normal for unsigned apps.** To bypass this and safely open the app:
-1. Drag `RemoteMouse.app` into your `/Applications` folder.
-2. Open the **Terminal** application.
-3. Run the following command to clear the quarantine flag:
-   ```bash
-   xattr -cr /Applications/RemoteMouse.app
-   ```
-4. You can now launch the app normally!
+## Security
 
----
+- Pairing takes the code or PIN from your computer's screen. Each works once, and
+  wrong guesses lock further attempts for increasingly long.
+- Paired phones prove who they are with a key that is never sent over the
+  network. You can remove a phone, or stop all control, from the window on your
+  computer.
+- Nothing leaves your local network, and there are no accounts or analytics.
 
-## 🛠️ Development
+**What it does not do:** the connection is plain HTTP, because browsers offer no
+way to encrypt a connection to a local address without a certificate. Someone
+else on the same network who can capture its traffic could read what you type, and
+someone able to alter it could take over a session. Capturing the moment a phone
+pairs *by PIN* is also enough to work out its key, so prefer scanning the code,
+which does not have that weakness. Use RemoteMouse on networks you trust, and do
+not type passwords through it on others.
 
-### Prerequisites
-- [Node.js](https://nodejs.org/) (LTS)
-- [Rust](https://rust-lang.org/) (for Tauri builds)
-- [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (Windows only, for RobotJS)
+## Troubleshooting
 
-### Setup
+**The phone cannot open the page.** Check that both devices are on the same
+network. Guest networks often keep devices apart. If the window on your computer
+offers a choice of networks, try the other one. On Windows, allow RemoteMouse
+through the firewall for private networks.
+
+**It worked before, but now the page does not load.** Routers sometimes give a
+computer a new address. Scan the code again. Reserving an address for your
+computer in the router's settings stops it from happening.
+
+**It is connected, but the pointer does not move.** On a Mac, check the
+Accessibility permission above. If RemoteMouse is already listed there after an
+update, remove it from the list and add it again. On Windows, apps running as
+administrator ignore input from apps that are not.
+
+**macOS says the app is damaged.** The app is not signed with a paid Apple
+certificate, so macOS quarantines it. Move it to Applications, then run:
+
 ```bash
-# Clone the repository
-git clone https://github.com/harshal-mehta-code/RemoteMouse.git
-cd RemoteMouse
-
-# Install dependencies
-npm install
+xattr -cr /Applications/RemoteMouse.app
 ```
 
-### Run in Development Mode
-```bash
-# Run Tauri (Recommended)
-npm run tauri:dev
+**Shortcuts do the wrong thing on a Mac.** They follow key positions on a US
+keyboard, so some differ on layouts such as AZERTY. Typing text is not affected.
 
-# Run Electron
-npm run electron:dev
-```
+**The phone's screen turns off.** Browsers only let secure pages keep the screen
+on, so raise the phone's own auto-lock time. RemoteMouse reconnects when you wake
+it.
 
-### Tests & Checks
-```bash
-npm test          # Node + Rust test suites
-npm run typecheck # TypeScript, no emit
-```
+## Linux
 
----
+Releases cover macOS and Windows. On Linux, build it from source. It needs an X11
+session; Wayland does not let apps control the pointer this way.
 
-## 📂 Project Structure
-```text
-├── assets/             # Branding and icons
-├── src-tauri/          # Rust backend (Tauri v2)
-├── src-electron/       # TypeScript backend (Electron)
-├── src-shared/         # Common frontend and types
-├── tests/              # Node test suite (node:test)
-└── .github/            # Automated CI/CD workflows
-```
+## Development
 
----
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 📝 License
-Distributed under the MIT License. See `LICENSE` for more information.
+## License
 
----
+MIT. See [LICENSE](LICENSE).

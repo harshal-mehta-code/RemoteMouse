@@ -31,10 +31,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      # The Tauri backend never loads robotjs, so skip native install scripts
-      # rather than doing work whose output is discarded.
+      # The bundler builds the web pages itself, through beforeBuildCommand.
       - name: Install dependencies
-        run: npm install --ignore-scripts
+        run: npm ci
 
       - name: Build Tauri App
         id: create_release
@@ -43,46 +42,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "RemoteMouse Pro ${{ github.ref_name }}"
+          releaseName: "RemoteMouse ${{ github.ref_name }}"
           releaseDraft: true
           prerelease: false
 
-  build-electron:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Make Electron App
-        run: npm run electron:make
-
-      - name: Upload Electron Artifacts
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          fail_on_unmatched_files: false
-          files: |
-            out/make/**/*.dmg
-            out/make/**/*.exe
-            out/make/**/*.zip
-            out/make/**/*.nupkg
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   publish-release:
-    needs: [build-tauri, build-electron]
+    needs: build-tauri
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -96,7 +61,7 @@ jobs:
           release_id: ${{ needs.build-tauri.outputs.release_id }}
 
   cleanup-failed-release:
-    needs: [build-tauri, build-electron]
+    needs: build-tauri
     if: failure()
     runs-on: ubuntu-latest
     steps:
