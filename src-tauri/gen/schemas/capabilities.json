@@ -1,1 +1,1 @@
-{"main-capability":{"identifier":"main-capability","description":"Allow main window to call connection info","local":true,"windows":["main"],"permissions":["core:default","core:app:default","core:window:default","core:tray:default","core:event:default","core:webview:default"]}}
+{"main":{"identifier":"main","description":"The panel only listens for state changes; everything else is an app command.","local":true,"windows":["main"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}}
