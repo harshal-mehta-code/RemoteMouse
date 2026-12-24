@@ -1,89 +1,31 @@
 {
   "name": "remotemouse",
-  "productName": "RemoteMouse",
-  "version": "2.5.0",
-  "description": "Remote control your computer from your smartphone with ultra-low latency.",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Use your phone as a trackpad and keyboard for your computer",
   "author": "Harshal Mehta",
-  "main": "dist/main.js",
+  "license": "MIT",
+  "type": "module",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:frontend": "esbuild src-shared/public/client.ts --bundle --outfile=src-shared/public/client.js --platform=browser",
-    "tauri": "tauri",
-    "tauri:dev": "npm run build:frontend && tauri dev",
-    "tauri:build": "npm run build:frontend && tauri build",
-    "electron:dev": "node src-electron/build.js && electron dist/main.js",
-    "electron:make": "node src-electron/build.js && electron-forge make",
-    "test": "npm run test:node && npm run test:rust",
-    "test:node": "esbuild tests/*.test.ts --bundle --platform=node --outdir=.test-build --alias:robotjs=./tests/robotjs-stub.js && node --test .test-build/*.test.js",
-    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "typecheck": "tsc --noEmit"
-  },
-  "config": {
-    "forge": {
-      "packagerConfig": {
-        "name": "RemoteMouse",
-        "asar": true,
-        "icon": "iconTemplate",
-        "ignore": [
-          "^/\\.git$",
-          "^/src-tauri$",
-          "^/src-electron$",
-          "^/src-shared$",
-          "^/assets$",
-          "^/README\\.md$",
-          "^/package-lock\\.json$"
-        ]
-      },
-      "rebuildConfig": {},
-      "makers": [
-        {
-          "name": "@electron-forge/maker-zip",
-          "platforms": [
-            "darwin",
-            "win32"
-          ]
-        },
-        {
-          "name": "@electron-forge/maker-dmg",
-          "config": {
-            "name": "RemoteMouse"
-          }
-        }
-      ],
-      "plugins": [
-        {
-          "name": "@electron-forge/plugin-auto-unpack-natives",
-          "config": {}
-        }
-      ]
-    }
-  },
-  "keywords": [],
-  "license": "MIT",
-  "type": "commonjs",
-  "dependencies": {
-    "menubar": "^5.2.3",
-    "qrcode": "^1.5.4",
-    "robotjs": "^0.9.1",
-    "ws": "^8.21.3"
-  },
-  "optionalDependencies": {
-    "node-mac-permissions": "^2.5.0"
+    "build:web": "node scripts/build.mjs",
+    "watch:web": "node scripts/build.mjs --watch",
+    "headless": "npm run build:web && cargo run --example headless",
+    "icons": "node scripts/icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit && npm run test:rust && npm run test:e2e",
+    "test:unit": "esbuild tests/unit/*.test.ts --bundle --platform=node --format=esm --out-extension:.js=.mjs --outdir=dist/tests && node --test \"dist/tests/*.test.mjs\"",
+    "test:rust": "cargo test",
+    "test:e2e": "npm run build:web && cargo build --example headless && node --test --test-timeout=60000 --test-force-exit \"tests/e2e/*.test.mjs\"",
+    "tauri": "tauri"
   },
   "devDependencies": {
-    "@electron-forge/cli": "^7.6.1",
-    "@electron-forge/maker-dmg": "^7.11.1",
-    "@electron-forge/maker-squirrel": "^7.11.1",
-    "@electron-forge/maker-zip": "^7.11.1",
-    "@electron-forge/plugin-auto-unpack-natives": "^7.11.1",
-    "@electron/rebuild": "^4.0.4",
-    "@tauri-apps/cli": "^2.11.0",
+    "@tauri-apps/api": "^2.9.0",
+    "@tauri-apps/cli": "^2.9.0",
     "@types/node": "^25.8.0",
-    "@types/qrcode": "^1.5.6",
-    "@types/ws": "^8.18.1",
-    "electron": "^42.1.0",
     "esbuild": "^0.28.0",
+    "playwright": "1.63.0",
     "typescript": "^6.0.3"
   }
 }

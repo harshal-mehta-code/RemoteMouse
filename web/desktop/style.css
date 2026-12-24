@@ -1,0 +1,331 @@
+:root {
+    --ground: #f6f7fb;
+    --raised: #e7eaf3;
+    --pressed: #d6dbea;
+    --line: #dde1ec;
+    --text: #18223a;
+    --dim: #5a6684;
+    --live: #ffcb47;
+    --on-live: #241b00;
+    --ok: #0f7d54;
+    --bad: #b3261e;
+    --banner: #fff0c9;
+    color-scheme: light dark;
+    font: 13.5px/1.4 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ground: #18223a;
+        --raised: #24314f;
+        --pressed: #34446b;
+        --line: #2c3a5a;
+        --text: #e9edf7;
+        --dim: #9ba8c5;
+        --ok: #63d3a6;
+        --bad: #ff8f82;
+        --banner: #40381f;
+    }
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html,
+body {
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: var(--text);
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+}
+
+#panel {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--ground);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 6px 18px;
+}
+
+h1 {
+    font-size: 14px;
+    font-weight: 650;
+}
+
+h2 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--dim);
+}
+
+#body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+button,
+select {
+    font: inherit;
+    font-weight: 550;
+    color: inherit;
+    background: var(--raised);
+    border: 0;
+    border-radius: 8px;
+    min-height: 32px;
+    padding: 0 12px;
+}
+
+button:hover {
+    background: var(--pressed);
+}
+
+/* Pulled out by its padding, so its text lines up with everything else. */
+button.quiet {
+    background: none;
+    color: var(--dim);
+    margin-right: -12px;
+}
+
+button.quiet:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+button.icon {
+    margin-right: -6px;
+    width: 28px;
+    min-height: 28px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+}
+
+button.link {
+    background: none;
+    min-height: 0;
+    padding: 0;
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.banner {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--banner);
+}
+
+.banner button {
+    background: var(--live);
+    color: var(--on-live);
+}
+
+/* --- Pairing ------------------------------------------------------------- */
+
+#pair {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin: auto 0;
+}
+
+#pair-lead {
+    font-size: 15px;
+    font-weight: 600;
+    text-wrap: balance;
+    margin-bottom: 14px;
+}
+
+/* Always dark on white: inverted codes do not scan on every phone. */
+#qr {
+    width: 208px;
+    height: 208px;
+    padding: 14px;
+    background: #fff;
+    border-radius: 14px;
+}
+
+#qr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: #18223a;
+    stroke: none;
+    shape-rendering: crispEdges;
+}
+
+#manual {
+    margin-top: 14px;
+    color: var(--dim);
+}
+
+#pin {
+    font-size: 30px;
+    line-height: 1.3;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    word-spacing: 0.1em;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+#network {
+    margin-top: 10px;
+    color: var(--dim);
+}
+
+#network select {
+    margin-left: 4px;
+    max-width: 200px;
+    color: var(--text);
+}
+
+/* --- Phones -------------------------------------------------------------- */
+
+#devices ul {
+    list-style: none;
+    padding: 0;
+    margin: 4px 0 12px;
+}
+
+#devices li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 50px;
+}
+
+#devices li + li {
+    border-top: 1px solid var(--line);
+}
+
+#devices li > div {
+    flex: 1;
+    min-width: 0;
+}
+
+#devices .name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#devices .status {
+    color: var(--dim);
+}
+
+#devices .connected .status {
+    color: var(--ok);
+}
+
+#devices .confirm {
+    color: var(--bad);
+}
+
+#pair-another {
+    width: 100%;
+}
+
+/* --- Footer -------------------------------------------------------------- */
+
+footer {
+    border-top: 1px solid var(--line);
+    padding: 8px 10px 8px 18px;
+}
+
+.switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 34px;
+    padding-right: 8px;
+}
+
+input[type='checkbox'] {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 36px;
+    height: 22px;
+    margin: 0;
+    border-radius: 11px;
+    background: var(--pressed);
+    position: relative;
+    transition: background 120ms;
+}
+
+input[type='checkbox']::before {
+    content: '';
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    width: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 120ms;
+}
+
+input[type='checkbox']:checked {
+    background: var(--live);
+}
+
+input[type='checkbox']:checked::before {
+    transform: translateX(14px);
+    background: var(--on-live);
+}
+
+.end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--dim);
+}
+
+/* The footer already gives up some of its padding on this side. */
+.end button.quiet {
+    margin-right: -4px;
+}
