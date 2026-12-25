@@ -43,8 +43,11 @@ impl Computer {
         let port = listener.local_addr().unwrap().port();
         let mut changes = host.watch();
         tokio::spawn(server::serve(host.clone(), listener));
-        // The first change is the server reporting that it is listening.
+        // Wait for everything that starts in the background. The first change is
+        // the server reporting that it is listening, and until input is ready
+        // phones can get an extra `state` message at any moment.
         changes.changed().await.unwrap();
+        host.input.watch_ready().wait_for(|r| *r).await.unwrap();
         Self { host, port, input }
     }
 
