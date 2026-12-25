@@ -29,14 +29,12 @@ body:
     validations:
       required: true
 
-  - type: dropdown
-    id: backend
+  - type: input
+    id: version
     attributes:
-      label: Which backend?
-      options:
-        - Tauri (recommended build)
-        - Electron (legacy build)
-        - Not sure
+      label: RemoteMouse version
+      description: Shown at the bottom of the RemoteMouse window.
+      placeholder: "3.0.0"
     validations:
       required: true
 

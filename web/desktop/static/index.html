@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RemoteMouse</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="panel">
+  <header>
+    <h1>RemoteMouse</h1>
+    <button type="button" class="quiet icon" id="hide" aria-label="Close this window">
+      <svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+    </button>
+  </header>
+
+  <div id="body">
+    <section id="permission" class="banner" hidden>
+      <p id="permission-text"></p>
+      <button type="button" id="permission-open">Open System Settings</button>
+    </section>
+    <section id="error" class="banner" role="alert" hidden><p></p></section>
+
+    <section id="devices" hidden>
+      <h2>Phones</h2>
+      <ul></ul>
+      <button type="button" id="pair-another">Pair another phone</button>
+    </section>
+
+    <section id="pair" hidden>
+      <p id="pair-lead"></p>
+      <div id="qr" role="img" aria-label="Pairing code"></div>
+      <p id="manual">No camera? Open <button type="button" class="link" id="url" title="Copy address"></button> and type</p>
+      <p id="pin" aria-label="PIN"></p>
+      <label id="network" hidden>Network <select></select></label>
+    </section>
+  </div>
+
+  <footer>
+    <label class="switch"><span>Allow phones to control this computer</span><input type="checkbox" id="allow" checked></label>
+    <label class="switch"><span>Open at login</span><input type="checkbox" id="autostart"></label>
+    <div class="end"><span id="version"></span><button type="button" class="quiet" id="quit">Quit</button></div>
+  </footer>
+</div>
+</body>
+</html>

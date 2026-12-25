@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "src-tauri"]
+# `cargo test` at the root exercises the core without needing a webview toolkit.
+default-members = ["crates/core"]
+
+[workspace.package]
+version = "3.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["Harshal Mehta"]
+repository = "https://github.com/harshal-mehta-code/RemoteMouse"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

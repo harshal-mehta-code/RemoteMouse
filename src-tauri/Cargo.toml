@@ -1,23 +1,18 @@
 [package]
 name = "remotemouse"
-version = "2.5.0"
-description = "RemoteMouse v2 - Lightweight Tauri Edition"
-authors = ["Harshal"]
-edition = "2021"
+description = "Use your phone as a trackpad and keyboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
 
 [dependencies]
-tauri = { version = "2.0", features = ["macos-private-api", "tray-icon", "image-png"] }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-tokio = { version = "1", features = ["full"] }
-axum = { version = "0.7", features = ["ws"] }
-tower-http = { version = "0.5", features = ["fs", "cors"] }
-enigo = "0.6"
-qrcode = "0.12"
-image = "0.24"
-local-ip-address = "0.5"
-rand = "0.10.1"
-uuid = { version = "1.23.1", features = ["v4"] }
+remotemouse-core = { path = "../crates/core" }
+serde_json = "1"
+tauri = { version = "2", features = ["image-png", "macos-private-api", "tray-icon"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
 
 [build-dependencies]
-tauri-build = { version = "2.0", features = [] }
+tauri-build = { version = "2", features = [] }
