@@ -6,6 +6,7 @@ use enigo::{Axis, Direction, Enigo, Keyboard, Mouse, Settings};
 /// behaviour is not good enough:
 ///
 /// - Windows pointer and wheel events go through [`super::windows`].
+/// - macOS pointer events go through [`super::macos`].
 /// - macOS characters are pressed by key code. `enigo::Key::Unicode` looks the
 ///   character up through a Carbon call that aborts the process when it is made
 ///   off the main thread, and input always runs off the main thread.
@@ -13,6 +14,8 @@ pub struct NativeDriver {
     enigo: Enigo,
     #[cfg(windows)]
     wheel: super::windows::Wheel,
+    #[cfg(target_os = "macos")]
+    mouse: super::macos::Mouse,
     /// Scrolling not yet large enough to send, in the units of [`Self::scroll`].
     #[cfg(not(windows))]
     pending: (f64, f64),
@@ -35,6 +38,8 @@ impl NativeDriver {
             enigo: Enigo::new(&settings).map_err(|e| e.to_string())?,
             #[cfg(windows)]
             wheel: super::windows::Wheel::default(),
+            #[cfg(target_os = "macos")]
+            mouse: super::macos::Mouse::default(),
             #[cfg(not(windows))]
             pending: (0.0, 0.0),
         })
@@ -67,13 +72,24 @@ impl Driver for NativeDriver {
         super::windows::move_by(dx, dy)
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    fn move_by(&mut self, dx: i32, dy: i32) -> InputResult {
+        self.mouse.move_by(dx, dy)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn move_by(&mut self, dx: i32, dy: i32) -> InputResult {
         self.enigo
             .move_mouse(dx, dy, enigo::Coordinate::Rel)
             .map_err(text)
     }
 
+    #[cfg(target_os = "macos")]
+    fn button(&mut self, button: Button, down: bool) -> InputResult {
+        self.mouse.button(button, down)
+    }
+
+    #[cfg(not(target_os = "macos"))]
     fn button(&mut self, button: Button, down: bool) -> InputResult {
         let button = match button {
             Button::Left => enigo::Button::Left,

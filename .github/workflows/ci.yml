@@ -92,12 +92,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libxdo-dev xvfb openbox
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # These pages have to exist before the crate that embeds them compiles.
+      - run: npm run build:web
+      - name: Pointer accuracy
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:pointer
       - name: Test on macOS and Windows
-        if: runner.os != 'Linux'
+        if: runner.os != 'Linux' && !cancelled()
         run: npm run test:native
       - name: Test on Linux
-        if: runner.os == 'Linux'
-        run: xvfb-run -s '-screen 0 1280x900x24' sh -c 'openbox & npm run test:native'
+        if: runner.os == 'Linux' && !cancelled()
+        run: xvfb-run -a -s '-screen 0 1280x900x24' sh -c 'openbox & npm run test:native'
       - name: Keep the screenshot of a failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -52,8 +52,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 The browser tests need a Chromium: `npx playwright install chromium`.
 
 `npm run test:native` goes one step further and performs real input: a simulated
-phone controls a real browser window. It takes over your mouse and keyboard for a
-few seconds, so it is not part of `npm test`. CI runs it on all three systems.
+phone controls a real browser window. `npm run test:pointer` checks that the
+pointer goes exactly as far as it is told. They take over your mouse and keyboard
+for a few seconds, so they are not part of `npm test`. CI runs both on all three
+systems.
 
 You can check the server's Windows code from another OS:
 

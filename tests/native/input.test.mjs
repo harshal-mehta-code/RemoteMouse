@@ -98,7 +98,15 @@ test('real input', async (t) => {
             await slide([await at(0.2, 0.2)], [await at(0.45, 0.4)], { steps: 6 });
             const p = await target.evaluate(() => window.at);
             return p && p[0] > 60 && p[1] > 60;
-        }, 'the pointer to reach the window');
+        }, 'the pointer to reach the window').catch(async (e) => {
+            const where = await target.evaluate(() => ({
+                seen: window.at,
+                window: [screenX, screenY, outerWidth, outerHeight],
+                screen: [screen.width, screen.height],
+                focused: document.hasFocus(),
+            }));
+            throw new Error(`${e.message}: ${JSON.stringify(where)}`);
+        });
         const [x, y] = await target.evaluate(() => window.at);
         await slide([await at(0.3, 0.3)], [await at(0.6, 0.3)]);
         await phone.page.waitForTimeout(200);

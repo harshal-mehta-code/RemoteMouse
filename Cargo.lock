@@ -3023,6 +3023,7 @@ name = "remotemouse-core"
 version = "3.0.0"
 dependencies = [
  "axum",
+ "core-graphics",
  "enigo",
  "futures-util",
  "hmac",

@@ -19,6 +19,7 @@
     "test:rust": "cargo test",
     "test:e2e": "npm run build:web && cargo build --example headless && node --test --test-timeout=60000 --test-force-exit \"tests/e2e/*.test.mjs\"",
     "test:native": "npm run build:web && cargo build --example headless && node --test --test-timeout=90000 --test-force-exit tests/native/input.test.mjs",
+    "test:pointer": "cargo test -p remotemouse-core --test pointer -- --ignored --nocapture",
     "tauri": "tauri"
   },
   "devDependencies": {

@@ -5,6 +5,8 @@
 //! thin layer that talks to the OS.
 
 mod keys;
+#[cfg(target_os = "macos")]
+mod macos;
 mod native;
 #[cfg(windows)]
 mod windows;
