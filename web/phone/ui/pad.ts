@@ -64,6 +64,8 @@ export class Pad {
         // On iOS, `touch-action` alone leaves text loupes, edge swipes, and
         // three-finger editing gestures active.
         this.pad.addEventListener('touchstart', (event) => {
+            // When zoomed in, the browser needs these to zoom back out.
+            if (this.pad.closest('.zoomed')) return;
             if (!(event.target as Element).closest('button')) event.preventDefault();
         }, { passive: false });
         this.pad.addEventListener('contextmenu', (event) => event.preventDefault());

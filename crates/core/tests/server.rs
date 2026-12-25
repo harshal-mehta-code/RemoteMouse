@@ -5,7 +5,7 @@ use hmac::{Hmac, Mac};
 use remotemouse_core::host::Host;
 use remotemouse_core::input::{Input, RecordingDriver};
 use remotemouse_core::server;
-use remotemouse_core::store::Store;
+use remotemouse_core::store::{unix_now, Store};
 use serde_json::{json, Value};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
@@ -288,6 +288,50 @@ async fn removing_a_device_cuts_it_off() {
     let mut phone = Phone::connect(&computer).await;
     phone.resume(&credentials).await;
     assert_eq!(phone.expect("denied").await["reason"], "unknownDevice");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_unused_for_too_long_has_to_pair_again() {
+    const DAY: u64 = 24 * 60 * 60;
+    let computer = Computer::start().await;
+    let mut phone = Phone::connect(&computer).await;
+    let credentials = phone.pair("qr", &computer.qr_secret()).await;
+
+    computer.host.forget_unused(unix_now() + 29 * DAY);
+    phone.send(json!({ "t": "ping", "ts": 0 })).await;
+    phone.expect("pong").await;
+
+    computer.host.forget_unused(unix_now() + 31 * DAY);
+    phone.expect("removed").await;
+    let mut phone = Phone::connect(&computer).await;
+    phone.resume(&credentials).await;
+    assert_eq!(phone.expect("denied").await["reason"], "unknownDevice");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn new_codes_replace_the_old_ones_but_keep_paired_phones() {
+    let computer = Computer::start().await;
+    let mut paired = Phone::connect(&computer).await;
+    let credentials = paired.pair("qr", &computer.qr_secret()).await;
+
+    let (pin, secret) = (computer.host.snapshot().pin, computer.qr_secret());
+    computer.host.renew_codes();
+    let new_pin = computer.host.snapshot().pin;
+    assert_ne!(computer.qr_secret(), secret);
+
+    let mut phone = Phone::connect(&computer).await;
+    phone.try_pair("qr", &secret).await;
+    assert_eq!(phone.expect("denied").await["reason"], "wrongCode");
+    // One time in a million the new PIN is the same.
+    if new_pin != pin {
+        phone.try_pair("pin", &pin).await;
+        assert_eq!(phone.expect("denied").await["reason"], "wrongCode");
+    }
+    phone.pair("pin", &new_pin).await;
+
+    let mut returning = Phone::connect(&computer).await;
+    returning.resume(&credentials).await;
+    returning.expect("ready").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

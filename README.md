@@ -17,8 +17,13 @@ becomes the remote.
 2. Put your phone on the same Wi-Fi and scan the code with its camera. No
    camera? Open the address under the code and type the PIN.
 
-That is all. The phone is remembered, so next time just open the page. Adding it
-to your home screen hides the browser's bars.
+That is all. The phone is remembered, so next time just open the page.
+
+**Add the page to your home screen** to open it with one tap. On an iPhone this
+also hides the browser's bars, and the icon may ask you to pair once more. The
+icon always opens the address it was made from, so if your computer gets a new
+address, scan the code again and replace the icon. [Troubleshooting](#troubleshooting)
+says how to keep the address from changing.
 
 **On a Mac**, macOS asks for Accessibility permission the first time. Allow it in
 *System Settings → Privacy & Security → Accessibility*. There is no need to
@@ -55,6 +60,9 @@ Speeds, scroll direction and gestures can be changed in the phone's settings.
 - Paired phones prove who they are with a key that is never sent over the
   network. You can remove a phone, or stop all control, from the window on your
   computer.
+- A phone that has not been used for 30 days is forgotten, in case it was lost.
+  Change that, or turn it off, in the same window.
+- *Get a new code* replaces the code and PIN if someone else may have seen them.
 - Nothing leaves your local network, and there are no accounts or analytics.
 
 **What it does not do:** the connection is plain HTTP, because browsers offer no

@@ -205,6 +205,10 @@ function describeDevice(): string {
 function fit(): void {
     const view = window.visualViewport;
     if (!view) return;
+    // Zooming in also shrinks what is visible. Following it would undo it.
+    const zoomed = view.scale > 1.01;
+    app.classList.toggle('zoomed', zoomed);
+    if (zoomed) return;
     app.style.setProperty('--height', `${view.height}px`);
     app.style.setProperty('--offset', `${view.offsetTop}px`);
     app.classList.toggle('keyboard-up', window.innerHeight - view.height > 120);

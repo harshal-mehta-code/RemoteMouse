@@ -87,8 +87,9 @@ export function modifierLabels(os: Os): [Modifier, string][] {
           ];
 }
 
+/** Spoken names. They contain the visible label, so that voice control finds them. */
 export function modifierName(os: Os, modifier: Modifier): string {
     const mac = { meta: 'Command', shift: 'Shift', alt: 'Option', ctrl: 'Control' };
-    const rest = { meta: os === 'windows' ? 'Windows' : 'Super', shift: 'Shift', alt: 'Alt', ctrl: 'Control' };
+    const rest = { meta: os === 'windows' ? 'Win' : 'Super', shift: 'Shift', alt: 'Alt', ctrl: 'Ctrl' };
     return (os === 'mac' ? mac : rest)[modifier];
 }

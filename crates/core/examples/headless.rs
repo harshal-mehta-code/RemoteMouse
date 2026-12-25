@@ -6,7 +6,8 @@
 //! ```
 //!
 //! Prints one JSON object per line, starting with the current state, and reads
-//! commands from stdin: `pause`, `resume`, `forget`, `quit`. The browser tests
+//! commands from stdin: `pause`, `resume`, `forget`, `renew`,
+//! `forget-after <days>`, `quit`. The browser tests
 //! in `tests/e2e` drive it this way.
 
 use remotemouse_core::host::Host;
@@ -49,8 +50,13 @@ async fn main() {
                         commands.forget(&device.id);
                     }
                 }
+                "renew" => commands.renew_codes(),
                 "quit" => std::process::exit(0),
-                _ => {}
+                line => {
+                    if let Some(days) = line.strip_prefix("forget-after ") {
+                        commands.set_forget_after_days(days.parse().ok());
+                    }
+                }
             }
         }
     });

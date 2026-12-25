@@ -3,6 +3,7 @@
 use crate::host::{Denial, Host, ServerStatus, Session};
 use crate::pairing::random_hex;
 use crate::protocol::{parse, ClientMessage, ServerMessage, MAX_FRAME_BYTES, PROTOCOL_VERSION};
+use crate::store::unix_now;
 use axum::body::Body;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Request, State};
@@ -15,7 +16,7 @@ use axum::Router;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::time::timeout;
 
@@ -29,6 +30,11 @@ const PORT_ATTEMPTS: u16 = 10;
 const SILENCE: Duration = Duration::from_secs(8);
 /// Open sockets allowed at once, authenticated or not.
 const MAX_SOCKETS: usize = 64;
+/// How often to look for phones that have gone unused for too long.
+const FORGET_CHECK: Duration = Duration::from_secs(60);
+/// How often to record that a connected phone is in use. Each time writes a
+/// file, and what depends on it is measured in days.
+const TOUCH_EVERY: Duration = Duration::from_secs(5 * 60);
 
 #[derive(rust_embed::RustEmbed)]
 #[folder = "../../dist/phone"]
@@ -70,6 +76,15 @@ pub async fn serve(host: Arc<Host>, listener: TcpListener) {
     tokio::spawn(async move {
         while ready.changed().await.is_ok() {
             watcher.notify();
+        }
+    });
+
+    let cleaner = host.clone();
+    tokio::spawn(async move {
+        let mut checks = tokio::time::interval(FORGET_CHECK);
+        loop {
+            checks.tick().await;
+            cleaner.forget_unused(unix_now());
         }
     });
 
@@ -285,6 +300,9 @@ impl<'a> Connection<'a> {
         changes.mark_changed();
         send(&mut self.socket, &ServerMessage::Ready).await?;
         let mut sent = None;
+        // Connecting counted as use. From here on only input does, so a page
+        // left open does not keep a phone paired for ever.
+        let mut touched = Instant::now();
 
         loop {
             let state = (self.host.input.is_ready(), self.host.is_paused());
@@ -304,6 +322,10 @@ impl<'a> Connection<'a> {
                     ClientMessage::Input(input) => {
                         if !self.host.is_paused() {
                             self.host.input.send(session.id, input);
+                            if touched.elapsed() >= TOUCH_EVERY {
+                                self.host.touch(&session.device);
+                                touched = Instant::now();
+                            }
                         }
                     }
                     ClientMessage::Ping { ts } => {

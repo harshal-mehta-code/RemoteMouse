@@ -97,11 +97,12 @@ class Timer {
         const running = this.startedAt !== null;
         const total = Math.floor((this.elapsed + (running ? Date.now() - this.startedAt! : 0)) / 1000);
         const seconds = String(total % 60).padStart(2, '0');
-        this.element.textContent = `${Math.floor(total / 60)}:${seconds}`;
+        const time = `${Math.floor(total / 60)}:${seconds}`;
+        this.element.textContent = time;
         this.element.classList.toggle('running', running);
         this.element.setAttribute(
             'aria-label',
-            `Timer, ${running ? 'running. Tap to pause' : 'stopped. Tap to start'}, hold to reset.`,
+            `${time}, timer ${running ? 'running. Tap to pause' : 'stopped. Tap to start'}, hold to reset.`,
         );
     }
 }
