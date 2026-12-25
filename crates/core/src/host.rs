@@ -5,7 +5,7 @@ use crate::lock;
 use crate::net::{self, Address};
 use crate::pairing::{device_key, random_hex, verify_pair, verify_resume, Codes, Throttle};
 use crate::protocol::{DenyReason, PairMethod};
-use crate::store::Store;
+use crate::store::{unix_now, Store};
 use qrcode::{Color, EcLevel, QrCode};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -68,6 +68,8 @@ pub struct Snapshot {
     /// Interface behind `url`.
     pub interface: Option<String>,
     pub devices: Vec<DeviceView>,
+    /// Days without use after which a device is forgotten; `None` is never.
+    pub forget_after_days: Option<u32>,
     pub paused: bool,
     pub input_ready: bool,
 }
@@ -177,6 +179,7 @@ impl Host {
             interface: selected.map(|a| a.interface),
             addresses,
             devices,
+            forget_after_days: store.forget_after_days(),
             paused: self.is_paused(),
             input_ready: self.input.is_ready(),
         }
@@ -214,6 +217,29 @@ impl Host {
     pub fn forget(&self, id: &str) {
         lock(&self.store).remove(id);
         self.notify();
+    }
+
+    /// Replace the PIN and QR code, for when someone else may have seen them.
+    /// Phones that are already paired are not affected.
+    pub fn renew_codes(&self) {
+        *lock(&self.codes) = Codes::default();
+        self.notify();
+    }
+
+    pub fn set_forget_after_days(&self, days: Option<u32>) {
+        lock(&self.store).set_forget_after_days(days);
+        self.forget_unused(unix_now());
+        self.notify();
+    }
+
+    /// Unpair devices that have gone unused for longer than the user allows.
+    /// `now` is in Unix seconds.
+    pub fn forget_unused(&self, now: u64) {
+        // Not in the condition, which would hold the lock while notifying.
+        let changed = lock(&self.store).forget_unused(now);
+        if changed {
+            self.notify();
+        }
     }
 
     pub fn set_interface(&self, name: Option<String>) {
@@ -282,6 +308,8 @@ impl Host {
 
     /// Check that a returning device still holds its key.
     pub fn resume(&self, id: &str, server_nonce: &str, proof: &str) -> Result<(), Denial> {
+        // The computer may have been asleep since the last regular check.
+        self.forget_unused(unix_now());
         let mut store = lock(&self.store);
         match store.device(id) {
             Some(device) if verify_resume(&device.key, server_nonce, id, proof) => {
@@ -290,6 +318,11 @@ impl Host {
             }
             _ => Err(DenyReason::UnknownDevice.into()),
         }
+    }
+
+    /// Note that a device is in use right now.
+    pub fn touch(&self, id: &str) {
+        lock(&self.store).touch(id);
     }
 
     pub fn is_paired(&self, id: &str) -> bool {

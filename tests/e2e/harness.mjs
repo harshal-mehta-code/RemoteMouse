@@ -65,11 +65,49 @@ export async function closeBrowser() {
     await browser?.close();
 }
 
-/** A fresh phone, with its own storage. */
-export async function newPhone(options = {}) {
+async function launched() {
     browser ??= await chromium.launch({
         executablePath: process.env.CHROMIUM_PATH,
     });
+    return browser;
+}
+
+/**
+ * The window on the computer, in a browser instead of Tauri. Its commands reach
+ * the real server, through the same `Host` methods the app calls.
+ */
+export async function openPanel(computer, options = {}) {
+    const context = await (await launched()).newContext({
+        viewport: { width: 348, height: 640 }, ...options,
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const commands = {
+        snapshot: () => computer.state,
+        autostart: () => false,
+        renew_codes: () => computer.command('renew'),
+        set_forget_after_days: ({ days }) => computer.command(`forget-after ${days ?? 'never'}`),
+        'plugin:event|listen': () => 0,
+    };
+    await page.exposeFunction('invokeCommand', (name, args) => {
+        if (!commands[name]) throw new Error(`no such command: ${name}`);
+        return commands[name](args);
+    });
+    await page.addInitScript(() => {
+        window.__TAURI_INTERNALS__ = {
+            invoke: (name, args) => window.invokeCommand(name, name.startsWith('plugin:') ? {} : args),
+            transformCallback: () => 0,
+        };
+    });
+    await page.goto(new URL('../../dist/desktop/index.html', import.meta.url).href);
+    await page.locator('#version').filter({ hasText: 'Version' }).waitFor();
+    return { page, errors };
+}
+
+/** A fresh phone, with its own storage. */
+export async function newPhone(options = {}) {
+    await launched();
     const { userAgent, viewport, isMobile, hasTouch } = devices['iPhone 13'];
     const context = await browser.newContext({
         userAgent, viewport, isMobile, hasTouch, deviceScaleFactor: 2, ...options,

@@ -23,6 +23,8 @@ interface Snapshot {
     addresses: { interface: string; ip: string }[];
     interface: string | null;
     devices: Device[];
+    /** `null` is never. */
+    forgetAfterDays: number | null;
     paused: boolean;
     inputReady: boolean;
 }
@@ -72,6 +74,9 @@ function render(): void {
     const showCode = pairable && (pairing || devices.length === 0);
     $('pair').hidden = !showCode;
     $('pair-another').hidden = !pairable || showCode;
+    // Makes room for the code.
+    $('forget-after').hidden = showCode;
+    $('forget-after').querySelector('select')!.value = String(state.forgetAfterDays ?? '');
     if (pairable) {
         $('pair-lead').textContent = 'Scan with your phone’s camera, on the same Wi-Fi';
         $('qr').replaceChildren(drawQr(qr));
@@ -147,6 +152,11 @@ $('pair-another').addEventListener('click', () => {
     pairing = true;
     render();
     $('pair').scrollIntoView({ block: 'end' });
+});
+$('renew').addEventListener('click', () => void invoke('renew_codes'));
+$('forget-after').addEventListener('change', (event) => {
+    const { value } = event.target as HTMLSelectElement;
+    void invoke('set_forget_after_days', { days: value ? Number(value) : null });
 });
 $('allow').addEventListener('change', (event) => {
     void invoke('set_paused', { paused: !(event.target as HTMLInputElement).checked });

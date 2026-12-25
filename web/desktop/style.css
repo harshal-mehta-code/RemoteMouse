@@ -213,6 +213,12 @@ svg {
     user-select: text;
 }
 
+#renew {
+    color: var(--dim);
+    /* Room to click, without moving anything around it. */
+    padding: 4px 8px;
+}
+
 #network {
     margin-top: 10px;
     color: var(--dim);
@@ -265,6 +271,19 @@ svg {
 
 #devices .confirm {
     color: var(--bad);
+}
+
+#forget-after {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    color: var(--dim);
+}
+
+#forget-after select {
+    color: var(--text);
 }
 
 #pair-another {

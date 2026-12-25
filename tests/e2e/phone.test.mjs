@@ -161,7 +161,7 @@ test('typing', async (t) => {
         await computer.expect(/^key backspace\nkey backspace$/);
     });
     await t.test('a modifier applies to the next key only', async () => {
-        await page.getByRole('button', { name: 'Control' }).or(page.getByRole('button', { name: 'Command' })).first().tap();
+        await page.getByRole('button', { name: 'Ctrl' }).or(page.getByRole('button', { name: 'Command' })).first().tap();
         await page.keyboard.insertText('A');
         await page.keyboard.insertText('b');
         await computer.expect(/^(ctrl|meta) down\nkey a\n(ctrl|meta) up\ntext b$/);

@@ -16,7 +16,7 @@
     </button>
   </header>
 
-  <div id="body">
+  <main id="body">
     <section id="permission" class="banner" hidden>
       <p id="permission-text"></p>
       <button type="button" id="permission-open">Open System Settings</button>
@@ -26,6 +26,14 @@
     <section id="devices" hidden>
       <h2>Phones</h2>
       <ul></ul>
+      <label id="forget-after">Forget unused phones
+        <select>
+          <option value="1">after a day</option>
+          <option value="7">after a week</option>
+          <option value="30">after 30 days</option>
+          <option value="">never</option>
+        </select>
+      </label>
       <button type="button" id="pair-another">Pair another phone</button>
     </section>
 
@@ -33,10 +41,11 @@
       <p id="pair-lead"></p>
       <div id="qr" role="img" aria-label="Pairing code"></div>
       <p id="manual">No camera? Open <button type="button" class="link" id="url" title="Copy address"></button> and type</p>
-      <p id="pin" aria-label="PIN"></p>
+      <p id="pin"></p>
+      <button type="button" class="link" id="renew" title="Replaces both the code and the PIN. Paired phones stay paired.">Get a new code</button>
       <label id="network" hidden>Network <select></select></label>
     </section>
-  </div>
+  </main>
 
   <footer>
     <label class="switch"><span>Allow phones to control this computer</span><input type="checkbox" id="allow" checked></label>

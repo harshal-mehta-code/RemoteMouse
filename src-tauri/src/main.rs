@@ -33,6 +33,16 @@ fn forget_device(host: Shared, id: String) {
 }
 
 #[tauri::command]
+fn set_forget_after_days(host: Shared, days: Option<u32>) {
+    host.set_forget_after_days(days);
+}
+
+#[tauri::command]
+fn renew_codes(host: Shared) {
+    host.renew_codes();
+}
+
+#[tauri::command]
 fn set_interface(host: Shared, name: Option<String>) {
     host.set_interface(name);
 }
@@ -87,6 +97,8 @@ fn main() {
             snapshot,
             set_paused,
             forget_device,
+            set_forget_after_days,
+            renew_codes,
             set_interface,
             autostart,
             set_autostart,
