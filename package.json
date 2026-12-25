@@ -18,6 +18,7 @@
     "test:unit": "esbuild tests/unit/*.test.ts --bundle --platform=node --format=esm --out-extension:.js=.mjs --outdir=dist/tests && node --test \"dist/tests/*.test.mjs\"",
     "test:rust": "cargo test",
     "test:e2e": "npm run build:web && cargo build --example headless && node --test --test-timeout=60000 --test-force-exit \"tests/e2e/*.test.mjs\"",
+    "test:native": "npm run build:web && cargo build --example headless && node --test --test-timeout=90000 --test-force-exit tests/native/input.test.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {

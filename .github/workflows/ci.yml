@@ -70,3 +70,38 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  native:
+    name: Real input (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install a Linux desktop
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxdo-dev xvfb openbox
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Test on macOS and Windows
+        if: runner.os != 'Linux'
+        run: npm run test:native
+      - name: Test on Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -s '-screen 0 1280x900x24' sh -c 'openbox & npm run test:native'
+      - name: Keep the screenshot of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.os }}
+          path: dist/native
+          if-no-files-found: ignore
