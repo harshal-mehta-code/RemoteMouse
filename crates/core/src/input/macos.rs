@@ -1,11 +1,17 @@
 //! Pointer events posted straight through Core Graphics.
 //!
-//! enigo asks AppKit where the pointer is (`NSEvent::mouseLocation`) before each
-//! move and click. Core Graphics asks the window server, in the same top-left
-//! coordinates that events use, and works from any thread.
+//! macOS has no relative moves: an event names the point to move to. enigo adds
+//! the movement to the current position, which goes wrong in two ways.
+//!
+//! - Nothing keeps that point on a display. Pushing past an edge took the
+//!   pointer thousands of points away, and it had to come all the way back.
+//! - The position is only updated some time after an event is posted, so moves
+//!   in quick succession started from the same place and most were lost.
 
+use super::screen::{confine, Rect};
 use super::InputResult;
 use crate::protocol::Button;
+use core_graphics::display::CGDisplay;
 use core_graphics::event::{CGEvent, CGEventTapLocation, CGEventType, CGMouseButton, EventField};
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use core_graphics::geometry::CGPoint;
@@ -17,6 +23,10 @@ const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 /// Movement allowed between them, in points, because thumbs are not steady.
 const DOUBLE_CLICK_SLOP: i32 = 4;
 
+/// How long to go by our own last move rather than ask for the position. After
+/// this it has long been updated, and the computer's own mouse may have moved.
+const SETTLE: Duration = Duration::from_millis(100);
+
 #[derive(Default)]
 pub struct Mouse {
     /// Buttons held, in the order they were pressed. macOS has a separate event
@@ -26,6 +36,8 @@ pub struct Mouse {
     /// Movement since then.
     travel: i32,
     clicks: i64,
+    /// Where the last move went, and when.
+    target: Option<(CGPoint, Instant)>,
 }
 
 fn source() -> Result<CGEventSource, String> {
@@ -33,9 +45,18 @@ fn source() -> Result<CGEventSource, String> {
         .map_err(|()| "no event source".into())
 }
 
-pub fn location() -> Result<CGPoint, String> {
-    let event = CGEvent::new(source()?).map_err(|()| "the pointer position is unavailable")?;
-    Ok(event.location())
+fn displays() -> Vec<Rect> {
+    CGDisplay::active_displays()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|id| CGDisplay::new(id).bounds())
+        .map(|b| Rect {
+            x: b.origin.x,
+            y: b.origin.y,
+            width: b.size.width,
+            height: b.size.height,
+        })
+        .collect()
 }
 
 fn native(button: Button) -> CGMouseButton {
@@ -52,9 +73,19 @@ fn event(kind: CGEventType, at: CGPoint, button: Button) -> Result<CGEvent, Stri
 }
 
 impl Mouse {
+    fn location(&self) -> Result<CGPoint, String> {
+        match self.target {
+            Some((at, when)) if when.elapsed() < SETTLE => Ok(at),
+            _ => CGEvent::new(source()?)
+                .map(|event| event.location())
+                .map_err(|()| "the pointer position is unavailable".into()),
+        }
+    }
+
     pub fn move_by(&mut self, dx: i32, dy: i32) -> InputResult {
-        let at = location()?;
-        let to = CGPoint::new(at.x + f64::from(dx), at.y + f64::from(dy));
+        let at = self.location()?;
+        let (x, y) = confine((at.x + f64::from(dx), at.y + f64::from(dy)), &displays());
+        let to = CGPoint::new(x, y);
         let (kind, button) = match self.held.last() {
             None => (CGEventType::MouseMoved, Button::Left),
             Some(Button::Left) => (CGEventType::LeftMouseDragged, Button::Left),
@@ -65,6 +96,7 @@ impl Mouse {
         event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_X, dx.into());
         event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_Y, dy.into());
         event.post(CGEventTapLocation::HID);
+        self.target = Some((to, Instant::now()));
         self.travel = self.travel.saturating_add(dx.abs().max(dy.abs()));
         Ok(())
     }
@@ -89,7 +121,7 @@ impl Mouse {
             self.last_press = Some((button, Instant::now()));
             self.travel = 0;
         }
-        let event = event(kind, location()?, button)?;
+        let event = event(kind, self.location()?, button)?;
         event.set_integer_value_field(EventField::MOUSE_EVENT_CLICK_STATE, self.clicks.max(1));
         event.post(CGEventTapLocation::HID);
         Ok(())

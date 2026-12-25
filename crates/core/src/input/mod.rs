@@ -8,6 +8,8 @@ mod keys;
 #[cfg(target_os = "macos")]
 mod macos;
 mod native;
+#[cfg(any(target_os = "macos", test))]
+mod screen;
 #[cfg(windows)]
 mod windows;
 
