@@ -41,7 +41,10 @@ impl Computer {
         let host = Arc::new(Host::new(driver, Store::open(None)));
         let listener = server::bind(0).await.unwrap();
         let port = listener.local_addr().unwrap().port();
+        let mut changes = host.watch();
         tokio::spawn(server::serve(host.clone(), listener));
+        // The first change is the server reporting that it is listening.
+        changes.changed().await.unwrap();
         Self { host, port, input }
     }
 
