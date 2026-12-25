@@ -64,6 +64,8 @@ pub enum ClientMessage {
     Ping {
         ts: f64,
     },
+    /// The user chose to forget this computer, so it should forget the phone.
+    Unpair,
     #[serde(untagged)]
     Input(InputMessage),
 }

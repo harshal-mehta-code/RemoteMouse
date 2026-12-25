@@ -220,6 +220,17 @@ test('the computer can pause and remove phones', async () => {
     await finish(phone);
 });
 
+test('forgetting the computer also removes the phone from it', async () => {
+    const phone = await pairedPhone();
+    const connected = () => computer.state.devices.filter((d) => d.connected);
+    const [{ id }] = connected();
+    await phone.page.getByRole('button', { name: 'Settings' }).tap();
+    await phone.page.getByRole('button', { name: 'Forget this computer' }).tap();
+    await eventually(async () => (await phone.detail()) === 'Not paired yet');
+    await eventually(() => !computer.state.devices.some((d) => d.id === id), 'the phone to be removed');
+    await finish(phone);
+});
+
 test('settings apply at once and persist', async () => {
     const phone = await pairedPhone();
     const { page } = phone;

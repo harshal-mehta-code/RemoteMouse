@@ -31,7 +31,8 @@ export type ClientMessage =
     | InputMessage
     | { t: 'pair'; method: PairMethod; name: string; nonce: string; proof: string }
     | { t: 'resume'; id: string; proof: string }
-    | { t: 'ping'; ts: number };
+    | { t: 'ping'; ts: number }
+    | { t: 'unpair' };
 
 export type ServerMessage =
     | { t: 'hello'; version: number; nonce: string; host: string; os: Os }

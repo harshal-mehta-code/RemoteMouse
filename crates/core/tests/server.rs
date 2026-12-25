@@ -285,6 +285,30 @@ async fn removing_a_device_cuts_it_off() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_phone_can_only_unpair_itself() {
+    let computer = Computer::start().await;
+    let mut phones = vec![];
+    for _ in 0..2 {
+        let mut phone = Phone::connect(&computer).await;
+        let pin = computer.host.snapshot().pin;
+        let credentials = phone.pair("pin", &pin).await;
+        phones.push((phone, credentials));
+    }
+    let mut stranger = Phone::connect(&computer).await;
+    stranger.send(json!({ "t": "unpair" })).await;
+    stranger.send(json!({ "t": "ping", "ts": 0 })).await;
+    stranger.expect("pong").await;
+    assert_eq!(computer.host.snapshot().devices.len(), 2);
+
+    let (mut leaving, _) = phones.remove(0);
+    leaving.send(json!({ "t": "unpair" })).await;
+    while leaving.next().await.is_some() {}
+    let left = computer.host.snapshot().devices;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].id, phones[0].1 .0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn refuses_other_websites() {
     let computer = Computer::start().await;
     let mut request = format!("ws://127.0.0.1:{}/ws", computer.port)

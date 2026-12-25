@@ -241,7 +241,7 @@ impl<'a> Connection<'a> {
                     send(&mut self.socket, &ServerMessage::Pong { ts }).await?;
                     continue;
                 }
-                ClientMessage::Input(_) => continue,
+                ClientMessage::Input(_) | ClientMessage::Unpair => continue,
                 ClientMessage::Resume { id, proof } => {
                     self.host.resume(&id, &self.nonce, &proof).map(|()| id)
                 }
@@ -308,6 +308,10 @@ impl<'a> Connection<'a> {
                     }
                     ClientMessage::Ping { ts } => {
                         send(&mut self.socket, &ServerMessage::Pong { ts }).await?;
+                    }
+                    ClientMessage::Unpair => {
+                        self.host.forget(&session.device);
+                        return Err(Closed);
                     }
                     ClientMessage::Pair { .. } | ClientMessage::Resume { .. } => {}
                 },

@@ -83,8 +83,9 @@ export class Connection {
         this.setStatus('stopped');
     }
 
-    /** Forget this computer, so that it asks for a code again. */
+    /** Forget this computer, and have it forget this phone if it is listening. */
     forget(): void {
+        this.send({ t: 'unpair' });
         clear('credentials');
         this.qrSecret = null;
         this.start();
