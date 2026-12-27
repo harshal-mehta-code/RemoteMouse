@@ -292,13 +292,17 @@ main {
     inset: 12px 0 12px auto;
     width: 40px;
     pointer-events: none;
-    /* Ridges, like the edge of a wheel. */
-    background: repeating-linear-gradient(var(--line) 0 2px, transparent 2px 12px) center / 14px 100% no-repeat;
+    /* Ridges, like the edge of a wheel: one tile, repeated, so that they can roll
+       forever. The height must match RIDGE_PX in pad.ts. */
+    background: linear-gradient(var(--line) 2px, transparent 2px) center 0 / 14px 12px repeat-y;
+    /* Fading the ends makes them seem to curve away. */
+    -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+    mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
     opacity: 0.8;
 }
 
 #strip.active {
-    background-image: repeating-linear-gradient(var(--dim) 0 2px, transparent 2px 12px);
+    background-image: linear-gradient(var(--dim) 2px, transparent 2px);
 }
 
 #notice {

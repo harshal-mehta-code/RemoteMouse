@@ -10,6 +10,8 @@ import { $, $$, buzz } from './dom';
 const SCROLL_RATE = 2.2;
 /** Width of the strip along the right edge that scrolls with one finger. */
 const STRIP_PX = 40;
+/** Distance between the strip's ridges. Matches the tile height in style.css. */
+const RIDGE_PX = 12;
 
 export class Pad {
     private readonly pad = $('#pad');
@@ -18,6 +20,8 @@ export class Pad {
     private readonly contacts = new Map<number, HTMLElement>();
     private readonly engine: GestureEngine;
     private lastMove = 0;
+    /** How far the ridges have rolled. Kept between strokes, so they never jump. */
+    private stripRoll = 0;
     private stripPointer: { id: number; y: number } | null = null;
     private readonly heldButtons = new Map<Button, () => void>();
 
@@ -89,7 +93,8 @@ export class Pad {
             if (this.stripPointer?.id === event.pointerId) {
                 const dy = y - this.stripPointer.y;
                 this.stripPointer.y = y;
-                this.strip.style.backgroundPositionY = `${y}px`;
+                this.stripRoll = (this.stripRoll + dy) % RIDGE_PX;
+                this.strip.style.backgroundPositionY = `${this.stripRoll}px`;
                 // Longer strokes than two fingers would make, so go further.
                 this.scroll(0, dy * 1.5);
                 return;

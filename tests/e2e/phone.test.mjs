@@ -100,6 +100,13 @@ test('touch gestures', async (t) => {
         await slide([await at(x, 0.8)], [await at(x, 0.4)]);
         await eventually(() => total(computer.input, 'scroll')[1] < -200, 'scrolling');
         assert.ok(computer.input.every((l) => l.startsWith('scroll 0')));
+        // The ridges roll in place: repeated, and never moved by a whole one.
+        const ridges = await phone.page.locator('#strip').evaluate((e) => {
+            const { backgroundRepeat, backgroundPositionY, backgroundSize } = getComputedStyle(e);
+            return { backgroundRepeat, rolled: parseFloat(backgroundPositionY), height: parseFloat(backgroundSize.split(' ')[1]) };
+        });
+        assert.equal(ridges.backgroundRepeat, 'repeat-y');
+        assert.ok(Math.abs(ridges.rolled) < ridges.height, JSON.stringify(ridges));
         computer.input.length = 0;
     });
     await t.test('pinch', async () => {
