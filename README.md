@@ -64,7 +64,7 @@ Tap **Point** at the top of the phone to use it like a laser pointer.
 
 There is nothing to calibrate: if your hand ends up at an awkward angle, let go,
 get comfortable, and hold again. Two-finger scrolling, the buttons, Media, Slides
-and the keyboard all keep working. An iPhone asks to share motion the first time.
+and the keyboard all keep working. Most phones ask to share motion the first time.
 
 Browsers only share a phone's motion with secure pages, so Point opens the same
 remote from the web (GitHub Pages). That takes internet access for a moment. What

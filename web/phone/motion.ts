@@ -20,8 +20,8 @@ export class Motion {
     constructor(private readonly listener: Listener) {}
 
     /**
-     * Start reading. iPhones ask the user first, and only in response to a tap,
-     * so call it once hopefully and again from one.
+     * Start reading. Browsers may ask the user first, and only in response to a
+     * tap, so call it once hopefully and again from one.
      */
     async start(tapped: boolean): Promise<MotionResult> {
         if (typeof DeviceMotionEvent === 'undefined') return 'missing';
@@ -29,7 +29,10 @@ export class Motion {
         if (asks.requestPermission) {
             try {
                 // One question covers both sensors.
-                if ((await asks.requestPermission()) !== 'granted') return 'denied';
+                const answer = await asks.requestPermission();
+                // Without a tap, Chrome says it would have to ask; Safari throws.
+                if (answer === 'prompt') return 'needsTap';
+                if (answer !== 'granted') return 'denied';
             } catch {
                 return tapped ? 'denied' : 'needsTap';
             }

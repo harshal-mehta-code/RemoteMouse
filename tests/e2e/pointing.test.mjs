@@ -41,20 +41,20 @@ const sensor = (page) => page.addInitScript(() => {
     })), 100);
 });
 
-async function pointingPhone({ asks = false } = {}) {
+/** `asks` is how the browser says that it needs a tap first, if it does. */
+async function pointingPhone({ asks = null } = {}) {
     const phone = await newPhone();
     const { page } = phone;
     const sockets = [];
     page.on('websocket', (ws) => ws.url().endsWith('/ws') && sockets.push(ws));
     await sensor(page);
-    if (asks) {
-        await page.addInitScript(() => {
-            DeviceMotionEvent.requestPermission = async () => {
-                if (!navigator.userActivation.isActive) throw new Error('needs a tap');
-                return window.answer ?? 'granted';
-            };
+    await page.addInitScript((asks) => {
+        DeviceMotionEvent.requestPermission = asks && (async () => {
+            if (navigator.userActivation.isActive) return window.answer ?? 'granted';
+            if (asks === 'throws') throw new Error('needs a tap');
+            return 'prompt';
         });
-    }
+    }, asks);
     await page.goto(computer.link);
     await phone.ready();
     sockets.length = 0;
@@ -108,8 +108,8 @@ test('tap, then hold and turn, drags; the button follows the last movement', asy
     await page.context().close();
 });
 
-test('an iPhone is asked for permission, once tapped', async () => {
-    const phone = await pointingPhone({ asks: true });
+for (const [browser, asks] of [['Safari', 'throws'], ['Chrome', 'prompts']]) test(`${browser} asks for permission, once tapped`, async () => {
+    const phone = await pointingPhone({ asks });
     const { page } = phone;
     await page.getByRole('button', { name: 'Start pointing' }).tap();
     await pressed(page);
@@ -123,7 +123,7 @@ test('an iPhone is asked for permission, once tapped', async () => {
 });
 
 test('refusing motion access leaves a working trackpad', async () => {
-    const phone = await pointingPhone({ asks: true });
+    const phone = await pointingPhone({ asks: 'throws' });
     const { page } = phone;
     await page.evaluate(() => (window.answer = 'denied'));
     await page.getByRole('button', { name: 'Start pointing' }).tap();
