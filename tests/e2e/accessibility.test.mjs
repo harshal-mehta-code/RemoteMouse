@@ -6,6 +6,11 @@ import { closeBrowser, eventually, newPhone, openPanel, startComputer } from './
 
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
+/** How a pinch reaches this computer. */
+const ZOOM = process.platform === 'darwin'
+    ? /meta down\nkey [=-]\nmeta up/
+    : /ctrl down\n(wheel -?\d+\n)+ctrl up/;
+
 let computer;
 before(async () => (computer = await startComputer()));
 after(async () => {
@@ -73,7 +78,7 @@ test('the page can be zoomed, and zoomed back out from the trackpad', async () =
     const [, middle] = await phone.at(0.5, 0.5);
     await pinch(middle, 80, 240);
     assert.equal(await scale(), 1, 'a pinch on the trackpad zooms the computer');
-    await computer.expect(/ctrl down\n(wheel -?\d+\n)+ctrl up/);
+    await computer.expect(ZOOM);
 
     const bar = await page.locator('#link').boundingBox();
     await pinch(bar.y + bar.height / 2, 80, 240);
@@ -88,7 +93,7 @@ test('the page can be zoomed, and zoomed back out from the trackpad', async () =
 
     await eventually(async () => !(await page.locator('#app.zoomed').count()));
     await pinch(middle, 80, 240);
-    await computer.expect(/ctrl down\n(wheel -?\d+\n)+ctrl up/);
+    await computer.expect(ZOOM);
     assert.deepEqual(phone.errors, []);
     await page.context().close();
 });
