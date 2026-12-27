@@ -4,6 +4,7 @@ import { GestureEngine, pointerGain, type SwipeDirection } from '../gestures';
 import type { Outbox } from '../outbox';
 import { load, save, type Settings } from '../settings';
 import { swipeShortcut } from '../shortcuts';
+import { Wand } from '../wand';
 import { $, $$, buzz } from './dom';
 
 /** Content pixels scrolled per pixel of finger travel, at normal speed. */
@@ -12,6 +13,8 @@ const SCROLL_RATE = 2.2;
 const STRIP_PX = 40;
 /** Distance between the strip's ridges. Matches the tile height in style.css. */
 const RIDGE_PX = 12;
+/** Turning the phone this far settles that a press is not a tap, in degrees. */
+const AIM_DEGREES = 2.5;
 
 export class Pad {
     private readonly pad = $('#pad');
@@ -19,6 +22,11 @@ export class Pad {
     private readonly strip = $('#strip');
     private readonly contacts = new Map<number, HTMLElement>();
     private readonly engine: GestureEngine;
+    /** Moves the pointer by how the phone is turned, while pointing. */
+    readonly wand = new Wand((dx, dy) => {
+        this.engine.aimedBy(dx, dy);
+        this.outbox.move(dx * this.settings.pointSpeed, dy * this.settings.pointSpeed);
+    });
     private lastMove = 0;
     /** How far the ridges have rolled. Kept between strokes, so they never jump. */
     private stripRoll = 0;
@@ -42,6 +50,9 @@ export class Pad {
                 swipe: (direction) => this.swipe(direction),
                 phase: (phase) => {
                     this.pad.dataset.phase = phase;
+                    const steering = this.engine.aiming && (phase === 'move' || phase === 'drag');
+                    if (steering) this.wand.start();
+                    else this.wand.stop();
                     if (phase === 'drag') buzz(25);
                     if (phase === 'move' || phase === 'scroll') this.learned();
                 },
@@ -51,7 +62,27 @@ export class Pad {
         );
         this.listen();
         $$('#deck-pointer button').forEach((b) => this.listenButton(b));
-        $('#hints').hidden = load('hintsSeen') === true;
+        this.setAiming(false);
+    }
+
+    /** Point with the phone itself, or go back to being a trackpad. */
+    setAiming(aiming: boolean): void {
+        this.cancel();
+        this.engine.aiming = aiming;
+        this.pad.classList.toggle('aiming', aiming);
+        const hints = $('#hints');
+        hints.classList.remove('done');
+        hints.hidden = load(this.hintsKey) === true;
+    }
+
+    /** The phone turned, by degrees per second about each of its axes. */
+    turn(rate: [number, number, number], seconds: number, t: number): void {
+        this.wand.turn(rate, seconds, t);
+        if (this.wand.turned > AIM_DEGREES) this.engine.aim();
+    }
+
+    private get hintsKey(): string {
+        return this.engine.aiming ? 'pointHintsSeen' : 'hintsSeen';
     }
 
     /** Let go of everything, because the connection is gone. */
@@ -85,6 +116,7 @@ export class Pad {
                 return;
             }
             this.show(event.pointerId, x, y);
+            this.wand.press();
             this.engine.down(event.pointerId, x, y, event.timeStamp);
         });
 
@@ -208,6 +240,6 @@ export class Pad {
         const hints = $('#hints');
         if (hints.hidden || hints.classList.contains('done')) return;
         hints.classList.add('done');
-        save('hintsSeen', true);
+        save(this.hintsKey, true);
     }
 }

@@ -168,9 +168,25 @@ button.danger {
 
 #link {
     min-width: 0;
+    margin-right: 10px;
     display: flex;
     align-items: baseline;
     gap: 8px;
+}
+
+#point {
+    flex: none;
+    margin-left: auto;
+    min-height: 44px;
+    padding: 0 14px 0 10px;
+    font-size: 15px;
+    background: none;
+    color: var(--dim);
+}
+
+#point[aria-pressed='true'] {
+    background: var(--raised);
+    color: var(--live);
 }
 
 #link-name {
@@ -226,6 +242,18 @@ main {
    trackpad can fill the screen, so there may be nowhere else to pinch. */
 .zoomed #pad {
     touch-action: pinch-zoom;
+}
+
+#pad:not(.aiming) .aim,
+#pad.aiming .touch {
+    display: none;
+}
+
+/* Held, so the pointer follows the phone. Eyes are on the other screen, so this
+   lights the whole surface instead of asking to be read. */
+#pad.aiming[data-phase='move'] {
+    box-shadow: inset 0 0 0 2px var(--live);
+    background: radial-gradient(circle at 50% 0, rgb(255 203 71 / 0.16), transparent 70%) var(--pad);
 }
 
 /* The one state worth seeing from the corner of an eye. */

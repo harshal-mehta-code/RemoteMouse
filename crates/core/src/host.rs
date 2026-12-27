@@ -4,8 +4,8 @@ use crate::input::{Input, SessionId};
 use crate::lock;
 use crate::net::{self, Address};
 use crate::pairing::{device_key, random_hex, verify_pair, verify_resume, Codes, Throttle};
-use crate::protocol::{DenyReason, PairMethod};
-use crate::store::{unix_now, Store};
+use crate::protocol::{DenyReason, PairMethod, PointInfo};
+use crate::store::{unix_now, RtcIdentity, Store};
 use qrcode::{Color, EcLevel, QrCode};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -13,6 +13,11 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
+
+/// The phone page again, but on the web, because browsers only share motion
+/// sensors with pages served over HTTPS. It holds nothing and is told nothing:
+/// what follows the `#` stays in the phone. Published by `pages.yml`.
+const POINT_PAGE: &str = "https://harshal-mehta-code.github.io/RemoteMouse/3/";
 
 pub struct Host {
     pub name: String,
@@ -25,6 +30,9 @@ pub struct Host {
     sessions: Mutex<HashMap<SessionId, String>>,
     next_session: AtomicU64,
     paused: AtomicBool,
+    point_page: String,
+    /// Certificate fingerprint and UDP port, once listening for WebRTC.
+    rtc: Mutex<Option<(String, u16)>>,
     server: Mutex<ServerStatus>,
     /// Bumped whenever anything a window or a phone displays has changed.
     revision: watch::Sender<u64>,
@@ -121,9 +129,46 @@ impl Host {
             sessions: Mutex::default(),
             next_session: AtomicU64::new(1),
             paused: AtomicBool::new(false),
+            point_page: POINT_PAGE.into(),
+            rtc: Mutex::default(),
             server: Mutex::default(),
             revision: watch::channel(0).0,
         }
+    }
+
+    /// Use a different secure page, for tests.
+    pub fn with_point_page(mut self, page: String) -> Self {
+        self.point_page = page;
+        self
+    }
+
+    pub fn rtc_identity(&self) -> Option<RtcIdentity> {
+        lock(&self.store).rtc_identity()
+    }
+
+    pub fn set_rtc(&self, fingerprint: String, port: u16) {
+        *lock(&self.rtc) = Some((fingerprint, port));
+    }
+
+    /// The origin of the secure page.
+    pub fn point_origin(&self) -> &str {
+        let after_scheme = self.point_page.find("://").map_or(0, |i| i + 3);
+        let end = self.point_page[after_scheme..].find('/');
+        &self.point_page[..end.map_or(self.point_page.len(), |i| after_scheme + i)]
+    }
+
+    pub fn point_info(&self) -> Option<PointInfo> {
+        let (fingerprint, port) = lock(&self.rtc).clone()?;
+        let addresses = net::addresses();
+        let mut store = lock(&self.store);
+        let ip = net::select(&addresses, store.interface())?.ip;
+        Some(PointInfo {
+            page: self.point_page.clone(),
+            ip: ip.to_string(),
+            port,
+            fingerprint,
+            password: store.rtc_identity()?.password,
+        })
     }
 
     pub fn watch(&self) -> watch::Receiver<u64> {

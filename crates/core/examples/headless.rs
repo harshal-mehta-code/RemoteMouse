@@ -37,7 +37,11 @@ async fn main() {
         .find_map(|a| a.strip_prefix("--port=")?.parse().ok())
         .unwrap_or(server::DEFAULT_PORT);
 
-    let host = Arc::new(Host::new(input, Store::open(None)));
+    let mut host = Host::new(input, Store::open(None));
+    if let Some(page) = args.iter().find_map(|a| a.strip_prefix("--point-page=")) {
+        host = host.with_point_page(page.into());
+    }
+    let host = Arc::new(host);
 
     let commands = host.clone();
     std::thread::spawn(move || {

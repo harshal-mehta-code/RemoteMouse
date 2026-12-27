@@ -22,8 +22,8 @@ const children = new Set();
 process.on('exit', () => children.forEach((child) => child.kill()));
 
 /** `record` lists input in `computer.input` instead of performing it. */
-export async function startComputer(port = 0, { record = true } = {}) {
-    const args = [`--port=${port}`, ...(record ? ['--record'] : [])];
+export async function startComputer(port = 0, { record = true, args: extra = [] } = {}) {
+    const args = [`--port=${port}`, ...(record ? ['--record'] : []), ...extra];
     const child = spawn(BINARY, args, { stdio: ['pipe', 'pipe', 'inherit'] });
     children.add(child);
     child.once('exit', () => children.delete(child));

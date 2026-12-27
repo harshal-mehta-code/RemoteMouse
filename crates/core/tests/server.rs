@@ -393,3 +393,30 @@ async fn refuses_other_websites() {
         assert_eq!(status("127.0.0.1", path).await, "404", "{path}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn positions_survive_loss_and_reordering() {
+    let computer = Computer::start().await;
+    let mut phone = Phone::connect(&computer).await;
+    phone.pair("qr", &computer.qr_secret()).await;
+
+    // The third is lost, and the second turns up after the fourth.
+    for (n, x, y) in [(1, 5, 0), (4, 9, -6), (2, 7, -2), (5, 9, -6)] {
+        phone
+            .send(json!({ "t": "at", "n": n, "x": x, "y": y }))
+            .await;
+    }
+    phone.send(json!({ "t": "key", "key": "enter" })).await;
+    let (mut x, mut y) = (0, 0);
+    loop {
+        let line = computer.next_input();
+        let Some(step) = line.strip_prefix("move ") else {
+            assert_eq!(line, "key enter");
+            break;
+        };
+        let (dx, dy) = step.split_once(' ').unwrap();
+        x += dx.parse::<i32>().unwrap();
+        y += dy.parse::<i32>().unwrap();
+    }
+    assert_eq!((x, y), (9, -6));
+}

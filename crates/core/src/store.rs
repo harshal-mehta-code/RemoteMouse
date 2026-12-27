@@ -24,7 +24,17 @@ pub struct Device {
     pub last_seen: u64,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+/// What lets a phone recognise this computer over WebRTC, and the password for
+/// knocking. Kept so that a page left open still works after a restart.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RtcIdentity {
+    pub certificate: String,
+    pub private_key: String,
+    pub password: String,
+}
+
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Data {
     devices: Vec<Device>,
@@ -32,6 +42,7 @@ struct Data {
     interface: Option<String>,
     /// Forget devices that have not been used for this long. `None` is never.
     forget_after_days: Option<u32>,
+    rtc: Option<RtcIdentity>,
 }
 
 impl Default for Data {
@@ -40,6 +51,7 @@ impl Default for Data {
             devices: vec![],
             interface: None,
             forget_after_days: Some(FORGET_AFTER_DAYS),
+            rtc: None,
         }
     }
 }
@@ -145,6 +157,15 @@ impl Store {
         self.save();
     }
 
+    /// This computer's WebRTC identity, made the first time it is needed.
+    pub fn rtc_identity(&mut self) -> Option<RtcIdentity> {
+        if self.data.rtc.is_none() {
+            self.data.rtc = crate::rtc::new_identity();
+            self.save();
+        }
+        self.data.rtc.clone()
+    }
+
     fn unique_name(&self, name: &str) -> String {
         let cleaned: String = name
             .chars()
@@ -210,8 +231,10 @@ mod tests {
         store.add("id2".into(), "iPhone", "k2".into());
         store.set_interface(Some("en0".into()));
         store.remove("id1");
+        let certificate = store.rtc_identity().unwrap().certificate;
 
-        let reopened = Store::open(Some(path.clone()));
+        let mut reopened = Store::open(Some(path.clone()));
+        assert_eq!(reopened.rtc_identity().unwrap().certificate, certificate);
         assert_eq!(reopened.devices(), store.devices());
         assert_eq!(reopened.device("id2").unwrap().name, "iPhone 2");
         assert_eq!(reopened.interface(), Some("en0"));

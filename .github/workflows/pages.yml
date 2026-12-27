@@ -1,0 +1,37 @@
+# Publishes the phone page over HTTPS, which browsers require before they share
+# the motion sensors that pointing uses.
+name: Pages
+
+on:
+  push:
+    branches: [master]
+    paths: ['web/phone/**', 'web/shared/**', 'scripts/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run build:pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/pages
+      - id: deploy
+        uses: actions/deploy-pages@v4

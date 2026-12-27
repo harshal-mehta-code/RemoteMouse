@@ -66,6 +66,14 @@ pub enum ClientMessage {
     },
     /// The user chose to forget this computer, so it should forget the phone.
     Unpair,
+    /// Where the pointer has got to since this connection was ready, in whole
+    /// pixels, numbered in the order sent. Unlike `Move`, losing one does no
+    /// harm, because the next one covers it.
+    At {
+        n: u64,
+        x: f64,
+        y: f64,
+    },
     #[serde(untagged)]
     Input(InputMessage),
 }
@@ -120,7 +128,10 @@ pub enum ServerMessage<'a> {
         id: &'a str,
     },
     /// Authenticated; input is accepted from here on.
-    Ready,
+    Ready {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        point: Option<PointInfo>,
+    },
     Denied {
         reason: DenyReason,
         /// Seconds until another attempt is allowed.
@@ -138,6 +149,18 @@ pub enum ServerMessage<'a> {
     },
     /// This device was removed on the computer.
     Removed,
+}
+
+/// Everything a phone needs to reach us from a secure page. See `rtc.rs`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PointInfo {
+    /// The secure page, which can use the phone's motion sensors.
+    pub page: String,
+    pub ip: String,
+    pub port: u16,
+    pub fingerprint: String,
+    pub password: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -196,6 +219,14 @@ mod tests {
         assert_eq!(
             parse(r#"{"t":"zoomEnd"}"#),
             Some(ClientMessage::Input(InputMessage::ZoomEnd))
+        );
+        assert_eq!(
+            parse(r#"{"t":"at","n":7,"x":-3,"y":40}"#),
+            Some(ClientMessage::At {
+                n: 7,
+                x: -3.0,
+                y: 40.0
+            })
         );
         assert_eq!(
             parse(r#"{"t":"ping","ts":1.5}"#),

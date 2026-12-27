@@ -11,9 +11,11 @@ import {
     type DenyReason,
     type Os,
     type PairMethod,
+    type PointInfo,
     type ServerMessage,
 } from '../shared/protocol';
 import { hmacHex, randomHex } from './hmac';
+import type { Link } from './links';
 import { clear, load, save, type Credentials } from './settings';
 
 export type Status =
@@ -44,7 +46,9 @@ const OPEN_TIMEOUT_MS = 4000;
 const RETRY_MS = [100, 400, 1000, 2000, 4000];
 
 export class Connection {
-    private socket: WebSocket | null = null;
+    private link: Link | null = null;
+    /** How to reach the computer from the secure page, once it has said. */
+    point: PointInfo | null = null;
     private current: Status = 'stopped';
     private nonce = '';
     private attempt: { method: PairMethod; code: string; clientNonce: string; nonce: string } | null = null;
@@ -59,6 +63,7 @@ export class Connection {
         private readonly deviceName: string,
         /** Secret from a scanned QR code, tried once if this phone is unknown. */
         private qrSecret: string | null,
+        private readonly connect: () => Link,
     ) {
         // Each of these can be the first sign that the page is awake again.
         document.addEventListener('visibilitychange', () => {
@@ -104,16 +109,18 @@ export class Connection {
     }
 
     send(message: ClientMessage): void {
-        if (this.current === 'ready') this.transmit(message);
+        if (this.current !== 'ready') return;
+        if (message.t === 'move' && this.link?.move) this.link.move(message.dx, message.dy);
+        else this.transmit(message);
     }
 
     /** Whether everything sent so far has left the phone. */
     get idle(): boolean {
-        return !this.socket || this.socket.bufferedAmount < 2048;
+        return !this.link || this.link.buffered < 2048;
     }
 
     private transmit(message: ClientMessage): void {
-        if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
+        this.link?.send(JSON.stringify(message));
     }
 
     private setStatus(status: Status): void {
@@ -125,16 +132,15 @@ export class Connection {
     private open(): void {
         this.close();
         this.setStatus('connecting');
-        const socket = new WebSocket(`ws://${location.host}/ws`);
-        this.socket = socket;
+        const link = this.connect();
+        this.link = link;
         this.expectWithin(OPEN_TIMEOUT_MS);
 
-        socket.onmessage = (event) => {
+        link.onmessage = (data) => {
             this.expectWithin(DEAD_MS);
-            this.receive(JSON.parse(event.data as string) as ServerMessage);
+            this.receive(JSON.parse(data) as ServerMessage);
         };
-        // Always follows `error`, so this alone decides whether to retry.
-        socket.onclose = () => this.lost();
+        link.onclose = () => this.lost();
         this.pingTimer = setInterval(() => this.ping(), PING_MS);
     }
 
@@ -143,10 +149,8 @@ export class Connection {
         clearTimeout(this.retryTimer);
         clearTimeout(this.deadTimer);
         clearInterval(this.pingTimer);
-        if (!this.socket) return;
-        this.socket.onmessage = this.socket.onclose = null;
-        this.socket.close();
-        this.socket = null;
+        this.link?.close();
+        this.link = null;
     }
 
     private lost(): void {
@@ -191,6 +195,7 @@ export class Connection {
             }
             case 'ready':
                 this.failures = 0;
+                this.point = message.point ?? null;
                 this.attempt = null;
                 this.setStatus('ready');
                 this.ping();

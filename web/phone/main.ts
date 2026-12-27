@@ -1,11 +1,14 @@
 import type { Os } from '../shared/protocol';
 import { Connection, type Status } from './connection';
+import { DirectLink, SocketLink } from './links';
 import { Outbox } from './outbox';
+import { arrive } from './secure-page';
 import { load, loadSettings, save } from './settings';
 import { Decks } from './ui/decks';
 import { $, buzz } from './ui/dom';
 import { Pad } from './ui/pad';
 import { Pairing } from './ui/pairing';
+import { Pointing } from './ui/pointing';
 import { SettingsSheet } from './ui/settings-sheet';
 import { TypingPanel } from './ui/typing-panel';
 
@@ -15,6 +18,8 @@ const QUIET_MS = 700;
 const TROUBLE_MS = 6000;
 
 const app = $('#app');
+/** Set on the secure page, which exists for pointing. Read before the rest. */
+const secure = arrive();
 const settings = loadSettings();
 const host = load<{ name: string; os: Os }>('host') ?? { name: 'your computer', os: 'mac' as Os };
 let computer = { input: true, paused: false };
@@ -46,6 +51,7 @@ const connection = new Connection(
     },
     describeDevice(),
     secret,
+    () => (secure?.point ? new DirectLink(secure.point) : new SocketLink()),
 );
 
 const outbox = new Outbox(
@@ -56,6 +62,7 @@ const typing = new TypingPanel(outbox, settings);
 const pad = new Pad(outbox, settings, () => host.os, () => typing.clear());
 new Decks(outbox, () => host.os);
 const pairing = new Pairing((pin) => connection.pair('pin', pin));
+const pointing = new Pointing(pad, connection, secure !== null, () => render());
 const sheet = new SettingsSheet(settings, applySettings);
 sheet.onDisconnect(() => connection.stop());
 sheet.onForget(() => {
@@ -87,6 +94,8 @@ function onStatus(status: Status): void {
     } else if (status === 'stopped') {
         typing.close();
     }
+    pointing.refresh();
+    void stayAwake();
     sheet.setPaired(status !== 'pairing' && load('credentials') !== null);
     render();
 }
@@ -101,6 +110,13 @@ interface Notice {
 }
 
 function describe(): Notice {
+    if (secure && !secure.point) {
+        return {
+            detail: 'Not connected',
+            title: 'Start from your computer',
+            text: 'Scan the code in the RemoteMouse window with your phone’s camera, then tap Point.',
+        };
+    }
     switch (connection.status) {
         case 'connecting': {
             const waited = performance.now() - connectingSince;
@@ -111,7 +127,9 @@ function describe(): Notice {
                 detail: 'Not reachable',
                 tone: 'bad',
                 title: `Can’t reach ${host.name}`,
-                text: 'Check that it’s awake, RemoteMouse is running, and both are on the same Wi-Fi.',
+                text: secure
+                    ? 'Check that both are on the same Wi-Fi. If your computer’s address has changed, scan its code again.'
+                    : 'Check that it’s awake, RemoteMouse is running, and both are on the same Wi-Fi.',
                 action: ['Try again', () => connection.start()],
             };
         }
@@ -143,6 +161,7 @@ function describe(): Notice {
                             : 'The computer isn’t accepting mouse and keyboard input right now.',
                 };
             }
+            if (pointing.obstacle) return { detail: 'Connected', tone: 'ok', ...pointing.obstacle };
             // A number only when it explains something being sluggish.
             return latency > 80
                 ? { detail: `Slow Wi-Fi, ${Math.round(latency)} ms` }
@@ -199,6 +218,19 @@ function describeDevice(): string {
     return /Android/.test(ua) ? 'Android phone' : 'Browser';
 }
 
+/** Secure pages may keep the screen on. A dark phone cannot point. */
+async function stayAwake(): Promise<void> {
+    const wanted = connection.status === 'ready' && document.visibilityState === 'visible';
+    if (!wanted || !('wakeLock' in navigator)) return;
+    try {
+        // Released by the browser whenever the page is hidden.
+        await navigator.wakeLock.request('screen');
+    } catch {
+        /* low battery, or not allowed */
+    }
+}
+document.addEventListener('visibilitychange', () => void stayAwake());
+
 // --- Viewport --------------------------------------------------------------
 
 /** Fit the space left above the phone's keyboard, on every browser. */
@@ -219,4 +251,10 @@ window.visualViewport?.addEventListener('scroll', fit);
 fit();
 showHost();
 applySettings();
-connection.start();
+$('#point-speed').hidden = !secure;
+if (secure && !secure.point) {
+    app.dataset.screen = 'remote';
+    render();
+} else {
+    connection.start();
+}

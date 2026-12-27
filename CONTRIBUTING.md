@@ -57,12 +57,22 @@ pointer goes exactly as far as it is told. They take over your mouse and keyboar
 for a few seconds, so they are not part of `npm test`. CI runs both on all three
 systems.
 
-You can check the server's Windows code from another OS:
+## Pointing with the phone
 
-```bash
-rustup target add x86_64-pc-windows-msvc
-cargo check -p remotemouse-core --target x86_64-pc-windows-msvc
-```
+Browsers only share motion sensors with HTTPS pages, and those cannot open a
+WebSocket to a local address. So **Point** moves to a copy of the phone page on
+GitHub Pages (`npm run build:pages`, published by `pages.yml`), which reaches the
+computer over WebRTC. No server introduces the two: the link carries all the page
+needs to write the computer's half of the introduction itself (`links.ts`,
+`rtc.rs`). The messages are the same either way.
+
+To try it without publishing, start the server with
+`npm run headless -- -- --point-page=URL`. Browsers treat `http://127.0.0.1` like
+HTTPS, which is what the tests in `tests/e2e/pointing.test.mjs` rely on. A phone
+needs a real HTTPS address.
+
+The published page can be newer than someone's installed app, so within one
+protocol version, only add to the protocol.
 
 ## Things to know
 

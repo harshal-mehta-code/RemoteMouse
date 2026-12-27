@@ -2,6 +2,8 @@
 
 export interface Settings {
     pointerSpeed: number;
+    /** The same, for pointing with the phone. */
+    pointSpeed: number;
     scrollSpeed: number;
     /** Content follows the fingers, as on a phone. */
     naturalScroll: boolean;
@@ -17,6 +19,7 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
     pointerSpeed: 1,
+    pointSpeed: 1,
     scrollSpeed: 1,
     naturalScroll: true,
     tapToClick: true,

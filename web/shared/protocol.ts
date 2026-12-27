@@ -1,5 +1,5 @@
 /**
- * The wire protocol: one JSON object per WebSocket text frame, tagged by `t`.
+ * The wire protocol: one JSON object per message, tagged by `t`.
  * Mirrors `crates/core/src/protocol.rs`, which is what validates it.
  */
 
@@ -32,12 +32,23 @@ export type ClientMessage =
     | { t: 'pair'; method: PairMethod; name: string; nonce: string; proof: string }
     | { t: 'resume'; id: string; proof: string }
     | { t: 'ping'; ts: number }
+    /** Where the pointer has got to since `ready`. See `links.ts`. */
+    | { t: 'at'; n: number; x: number; y: number }
     | { t: 'unpair' };
+
+/** Everything needed to reach the computer from the secure page. */
+export interface PointInfo {
+    page: string;
+    ip: string;
+    port: number;
+    fingerprint: string;
+    password: string;
+}
 
 export type ServerMessage =
     | { t: 'hello'; version: number; nonce: string; host: string; os: Os }
     | { t: 'paired'; id: string }
-    | { t: 'ready' }
+    | { t: 'ready'; point?: PointInfo }
     | { t: 'denied'; reason: DenyReason; retryAfter: number; nonce: string }
     | { t: 'state'; input: boolean; paused: boolean }
     | { t: 'pong'; ts: number }

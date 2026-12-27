@@ -51,6 +51,26 @@ restart the app.
   autocorrect, dictation and emoji. Modifier keys and common shortcuts sit above
   it. Tap a modifier to use it once, tap it twice to keep it down.
 
+### Point at the screen
+
+Tap **Point** at the top of the phone to use it like a laser pointer.
+
+| Do this | Result |
+| --- | --- |
+| Hold your thumb down and point the top of the phone | Move the pointer |
+| Let go | Freeze the pointer |
+| Tap | Click where it froze |
+| Tap, then hold and point | Drag |
+
+There is nothing to calibrate: if your hand ends up at an awkward angle, let go,
+get comfortable, and hold again. Two-finger scrolling, the buttons, Media, Slides
+and the keyboard all keep working. An iPhone asks to share motion the first time.
+
+Browsers only share a phone's motion with secure pages, so Point opens the same
+remote from the web (GitHub Pages). That takes internet access for a moment. What
+you do on it still goes straight to your computer over Wi-Fi, encrypted. The phone
+needs a gyroscope, which nearly all have.
+
 Speeds, scroll direction and gestures can be changed in the phone's settings.
 
 ## Security
@@ -65,7 +85,11 @@ Speeds, scroll direction and gestures can be changed in the phone's settings.
 - *Get a new code* replaces the code and PIN if someone else may have seen them.
 - Nothing leaves your local network, and there are no accounts or analytics.
 
-**What it does not do:** the connection is plain HTTP, because browsers offer no
+- The page that Point opens talks to your computer directly, over an encrypted
+  connection that checks it has reached the right one. The website it is loaded
+  from never receives your pairing key or anything you do.
+
+**What it does not do:** the ordinary connection is plain HTTP, because browsers offer no
 way to encrypt a connection to a local address without a certificate. Someone
 else on the same network who can capture its traffic could read what you type, and
 someone able to alter it could take over a session. Capturing the moment a phone
@@ -99,8 +123,12 @@ xattr -cr /Applications/RemoteMouse.app
 **Shortcuts do the wrong thing on a Mac.** They follow key positions on a US
 keyboard, so some differ on layouts such as AZERTY. Typing text is not affected.
 
-**The phone's screen turns off.** Browsers only let secure pages keep the screen
-on, so raise the phone's own auto-lock time. RemoteMouse reconnects when you wake
+**Point says it can’t reach the computer.** Its connection uses UDP on the same
+port as the page, 3005, so a firewall must allow both. Chrome may ask to find
+devices on your local network; allow it.
+
+**The phone's screen turns off.** It stays on while you use Point. Browsers do not
+let the ordinary page do that, so raise the phone's own auto-lock time. RemoteMouse reconnects when you wake
 it.
 
 ## Linux

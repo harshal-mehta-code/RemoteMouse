@@ -298,3 +298,64 @@ test('pointer gain rises smoothly with speed', () => {
     assert.ok(pointerGain(5) > 3);
     for (let v = 0; v < 3; v += 0.05) assert.ok(pointerGain(v + 0.05) >= pointerGain(v));
 });
+
+// --- Pointing with the phone ----------------------------------------------
+
+test('pointing: a tap clicks, also a slow one, if the pointer stayed put', () => {
+    pad.aiming = true;
+    press([10, 10]);
+    wait(60);
+    lift(0);
+    wait(400);
+    press([10, 10]);
+    wait(190);
+    pad.aimedBy(2, 3);
+    lift(0);
+    wait(400);
+    assert.deepEqual(log, ['left down', 'left up', 'left down', 'left up']);
+});
+
+test('pointing: holding steers without the thumb moving anything, and does not click', () => {
+    pad.aiming = true;
+    press([10, 10]);
+    drag([[10, 10]], [[80, 60]], 400);
+    lift(0);
+    wait(400);
+    assert.deepEqual(log, []);
+
+    press([10, 10]);
+    wait(50);
+    pad.aim();
+    pad.aimedBy(200, 0);
+    wait(100);
+    lift(0);
+    wait(400);
+    assert.deepEqual(log, [], 'a quick flick is not a click');
+});
+
+test('pointing: tap, then hold, drags', () => {
+    pad.aiming = true;
+    press([10, 10]);
+    wait(60);
+    lift(0);
+    wait(80);
+    press([10, 10]);
+    wait(500);
+    assert.deepEqual(log, ['left down']);
+    lift(0);
+    assert.deepEqual(log, ['left down', 'left up']);
+});
+
+test('pointing: two fingers still scroll and right-click', () => {
+    pad.aiming = true;
+    press([10, 100], [60, 100]);
+    drag([[10, 100], [60, 100]], [[10, 40], [60, 40]]);
+    wait(300);
+    lift(0, 1);
+    assert.match(log.join(), /^scroll 0 -\d+$/);
+    log = [];
+    press([10, 100], [60, 100]);
+    wait(60);
+    lift(0, 1);
+    assert.deepEqual(log, ['right down', 'right up']);
+});
