@@ -367,16 +367,21 @@ impl<'a> Connection<'a> {
         let mut at = (0, 0.0, 0.0);
 
         loop {
-            let state = (self.host.input.is_ready(), self.host.is_paused());
+            let input = &self.host.input;
+            let state = (input.is_ready(), self.host.is_paused(), input.screen());
             if sent != Some(state) {
-                let (input, paused) = state;
+                let (input, paused, screen) = state;
                 if paused {
                     // Done here rather than where pausing happens, so that it
                     // comes after everything this connection has sent.
                     self.host.input.release(session.id);
                 }
                 self.link
-                    .send(&ServerMessage::State { input, paused })
+                    .send(&ServerMessage::State {
+                        input,
+                        paused,
+                        screen,
+                    })
                     .await?;
                 sent = Some(state);
             }

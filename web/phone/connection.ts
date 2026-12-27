@@ -31,7 +31,7 @@ export interface ConnectionEvents {
     status(status: Status): void;
     host(name: string, os: Os): void;
     /** The computer's own condition: whether it will act on input. */
-    state(state: { input: boolean; paused: boolean }): void;
+    state(state: { input: boolean; paused: boolean; screen?: [number, number] }): void;
     denied(reason: DenyReason, retryAfter: number, method: PairMethod | null): void;
     removed(): void;
     latency(ms: number): void;

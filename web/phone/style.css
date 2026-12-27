@@ -249,11 +249,9 @@ main {
     display: none;
 }
 
-/* Held, so the pointer follows the phone. Eyes are on the other screen, so this
-   lights the whole surface instead of asking to be read. */
-#pad.aiming[data-phase='move'] {
-    box-shadow: inset 0 0 0 2px var(--live);
-    background: radial-gradient(circle at 50% 0, rgb(255 203 71 / 0.16), transparent 70%) var(--pad);
+/* The pointer follows the phone. */
+#pad.aiming {
+    background: radial-gradient(circle at 50% 0, rgb(255 203 71 / 0.1), transparent 70%) var(--pad);
 }
 
 /* The one state worth seeing from the corner of an eye. */
@@ -403,7 +401,7 @@ main {
     flex-direction: row;
 }
 
-#app.no-buttons[data-deck] #deck-pointer {
+#app.no-buttons:not(.pointing)[data-deck] #deck-pointer {
     display: none;
 }
 
@@ -424,6 +422,21 @@ main {
     height: 22px;
     border-radius: 3px;
     background: var(--dim);
+}
+
+/* While pointing, the whole pad is the left button. */
+#app:not(.pointing) #reposition,
+#app.pointing #deck-pointer [data-button='left'],
+#app.pointing #deck-pointer [data-button='middle'] {
+    display: none;
+}
+
+#app.pointing #reposition {
+    flex: 2;
+}
+
+#app.pointing [data-button='right']::before {
+    content: 'Right click';
 }
 
 #deck-pointer .held {

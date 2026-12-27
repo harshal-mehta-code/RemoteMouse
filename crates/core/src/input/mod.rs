@@ -50,6 +50,10 @@ pub trait Driver {
     fn modifier(&mut self, modifier: Modifier, down: bool) -> InputResult;
     /// Type literal text containing no control characters.
     fn text(&mut self, text: &str) -> InputResult;
+    /// Size of the main screen, in the pixels that `move_by` counts in.
+    fn screen(&self) -> Option<(u32, u32)> {
+        None
+    }
     /// Whether the OS still allows this process to inject input.
     fn permitted(&self) -> bool {
         true
@@ -69,6 +73,7 @@ enum Command {
 pub struct Input {
     tx: Sender<Command>,
     ready: watch::Receiver<bool>,
+    screen: watch::Receiver<Option<(u32, u32)>>,
 }
 
 impl Input {
@@ -83,11 +88,12 @@ impl Input {
     {
         let (tx, rx) = channel();
         let (ready_tx, ready) = watch::channel(false);
+        let (screen_tx, screen) = watch::channel(None);
         std::thread::Builder::new()
             .name("input".into())
-            .spawn(move || run(&rx, &ready_tx, &mut connect))
+            .spawn(move || run(&rx, &ready_tx, &screen_tx, &mut connect))
             .expect("spawning a thread");
-        Self { tx, ready }
+        Self { tx, ready, screen }
     }
 
     pub fn send(&self, session: SessionId, message: InputMessage) {
@@ -104,6 +110,11 @@ impl Input {
         *self.ready.borrow()
     }
 
+    /// Size of the main screen, if known. It can change at any time.
+    pub fn screen(&self) -> Option<(u32, u32)> {
+        *self.screen.borrow()
+    }
+
     pub fn watch_ready(&self) -> watch::Receiver<bool> {
         self.ready.clone()
     }
@@ -112,10 +123,12 @@ impl Input {
 fn run<D: Driver>(
     rx: &Receiver<Command>,
     ready: &watch::Sender<bool>,
+    screen: &watch::Sender<Option<(u32, u32)>>,
     connect: &mut dyn FnMut(bool) -> Result<D, String>,
 ) {
     let mut worker: Option<Worker<D>> = None;
     let mut first = true;
+    let mut measured: Option<Instant> = None;
 
     loop {
         if worker.is_none() {
@@ -125,7 +138,16 @@ fn run<D: Driver>(
                 Err(_) => {}
             }
             first = false;
+            measured = None;
             ready.send_if_modified(|r| std::mem::replace(r, worker.is_some()) != worker.is_some());
+        }
+
+        // Changes with the resolution, or when mirroring to a television.
+        if let Some(worker) = &worker {
+            if measured.is_none_or(|at| at.elapsed() >= IDLE_CHECK) {
+                screen.send_replace(worker.driver.screen());
+                measured = Some(Instant::now());
+            }
         }
 
         if let Some(worker) = worker.as_mut().filter(|w| w.glide.active()) {
@@ -435,6 +457,9 @@ impl Driver for RecordingDriver {
     }
     fn text(&mut self, text: &str) -> InputResult {
         self.log(format!("text {text}"))
+    }
+    fn screen(&self) -> Option<(u32, u32)> {
+        Some((1440, 900))
     }
 }
 

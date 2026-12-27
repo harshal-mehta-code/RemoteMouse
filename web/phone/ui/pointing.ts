@@ -2,7 +2,9 @@
 import type { Connection } from '../connection';
 import { Motion } from '../motion';
 import { reachable, secureAddress } from '../secure-page';
-import { load, save } from '../settings';
+import type { Outbox } from '../outbox';
+import { load, save, type Settings } from '../settings';
+import type { Angle } from '../wand';
 import { $, buzz } from './dom';
 import type { Pad } from './pad';
 
@@ -13,6 +15,9 @@ export interface Obstacle {
 }
 
 const BACK = 'Use the trackpad';
+/** Angles that a screen's diagonal can plausibly cover. */
+const MIN_DIAGONAL = 8;
+const MAX_DIAGONAL = 100;
 
 export class Pointing {
     private readonly button = $('#point');
@@ -24,6 +29,8 @@ export class Pointing {
 
     constructor(
         private readonly pad: Pad,
+        private readonly outbox: Outbox,
+        private readonly settings: Settings,
         private readonly connection: Connection,
         /** Whether this page may use the motion sensors. */
         private readonly secure: boolean,
@@ -31,7 +38,12 @@ export class Pointing {
     ) {
         this.motion = new Motion({
             tilt: (beta, gamma) => pad.wand.tilt(beta, gamma),
-            turn: (rate, seconds, t) => pad.turn(rate, seconds, t),
+            turn: (rate, seconds) => {
+                // Hands do other things with the phone meanwhile.
+                pad.wand.suspended =
+                    this.obstacle !== null || !$('#typing').hidden || $<HTMLDialogElement>('#settings').open;
+                pad.turn(rate, seconds);
+            },
         });
         this.button.addEventListener('click', () => {
             buzz(8);
@@ -77,6 +89,46 @@ export class Pointing {
             };
         }
         this.show();
+    }
+
+    /** Learn how large the screen looks from here, by aiming at two corners. */
+    match(): void {
+        if (!this.on) return;
+        this.askFor('top left', 'Set', (from) =>
+            this.askFor('bottom right', 'Done', (to) => this.matched(from, to)),
+        );
+    }
+
+    private askFor(corner: string, label: string, then: (aimed: Angle) => void): void {
+        this.obstacle = {
+            title: `Aim at the ${corner} corner`,
+            text: `Point the top of your phone at the ${corner} corner of the screen, then tap ${label}.`,
+            action: [label, () => then(this.pad.wand.aimed)],
+        };
+        this.changed();
+    }
+
+    private matched(from: Angle, to: Angle): void {
+        const [width, height] = this.pad.screen;
+        const diagonal = Math.hypot(to.x - from.x, to.y - from.y);
+        if (to.x <= from.x || to.y <= from.y || diagonal < MIN_DIAGONAL || diagonal > MAX_DIAGONAL) {
+            this.obstacle = {
+                title: 'That didn’t look like two corners',
+                text: 'Aim at the top left corner first, then at the bottom right.',
+                action: ['Try again', () => this.match()],
+            };
+            this.changed();
+            return;
+        }
+        this.settings.pointSpan = (diagonal * width) / Math.hypot(width, height);
+        this.settings.pointSpeed = 1;
+        save('settings', this.settings);
+        // The phone points at that corner, so take the pointer there. The edges
+        // stop it, wherever it was.
+        this.pad.wand.realign();
+        this.outbox.move(width, height);
+        this.obstacle = null;
+        this.changed();
     }
 
     private turnOff(): void {

@@ -301,46 +301,30 @@ test('pointer gain rises smoothly with speed', () => {
 
 // --- Pointing with the phone ----------------------------------------------
 
-test('pointing: a tap clicks, also a slow one, if the pointer stayed put', () => {
+test('pointing: every touch is one press, down and up with the thumb', () => {
     pad.aiming = true;
     press([10, 10]);
-    wait(60);
+    wait(40);
+    assert.deepEqual(log, [], 'a second finger may still come');
     lift(0);
-    wait(400);
-    press([10, 10]);
-    wait(190);
-    pad.aimedBy(2, 3);
-    lift(0);
-    wait(400);
-    assert.deepEqual(log, ['left down', 'left up', 'left down', 'left up']);
-});
+    assert.deepEqual(log, ['left down', 'left up'], 'a quick tap does not wait');
 
-test('pointing: holding steers without the thumb moving anything, and does not click', () => {
-    pad.aiming = true;
+    log = [];
     press([10, 10]);
-    drag([[10, 10]], [[80, 60]], 400);
-    lift(0);
-    wait(400);
-    assert.deepEqual(log, []);
-
-    press([10, 10]);
-    wait(50);
-    pad.aim();
-    pad.aimedBy(200, 0);
     wait(100);
+    assert.deepEqual(log, ['left down']);
+    drag([[10, 10]], [[80, 60]], 900);
+    assert.deepEqual(log, ['left down'], 'the thumb does not steer');
     lift(0);
-    wait(400);
-    assert.deepEqual(log, [], 'a quick flick is not a click');
+    assert.deepEqual(log, ['left down', 'left up']);
 });
 
-test('pointing: tap, then hold, drags', () => {
+test('pointing: the button goes down before a sudden turn moves the pointer', () => {
     pad.aiming = true;
+    pad.press();
+    assert.deepEqual(log, [], 'only while touched');
     press([10, 10]);
-    wait(60);
-    lift(0);
-    wait(80);
-    press([10, 10]);
-    wait(500);
+    pad.press();
     assert.deepEqual(log, ['left down']);
     lift(0);
     assert.deepEqual(log, ['left down', 'left up']);

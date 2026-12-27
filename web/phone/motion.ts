@@ -2,7 +2,7 @@
 
 interface Listener {
     tilt(beta: number, gamma: number): void;
-    turn(rate: [number, number, number], seconds: number, t: number): void;
+    turn(rate: [number, number, number], seconds: number): void;
 }
 
 export type MotionResult = 'on' | 'needsTap' | 'denied' | 'missing';
@@ -77,6 +77,6 @@ export class Motion {
         if (seconds <= 0 || seconds > 0.1) return;
         // Despite the names shared with `deviceorientation`, these are the
         // turning rates about the phone's x, y and z axes, in that order.
-        this.listener.turn([rate.alpha, rate.beta, rate.gamma], seconds, t);
+        this.listener.turn([rate.alpha, rate.beta, rate.gamma], seconds);
     };
 }

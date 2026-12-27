@@ -11,8 +11,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN,
+    GetCursorPos, GetSystemMetrics, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
 };
 
 /// Wheel units per pixel: a notch is 120 units and scrolls about 100 pixels.
@@ -48,6 +48,13 @@ fn normalise(position: i32, origin: i32, size: i32) -> i32 {
     let size = i64::from(size.max(2));
     let offset = i64::from(position - origin).clamp(0, size - 1);
     ((offset * 65535 + (size - 1) / 2) / (size - 1)) as i32
+}
+
+/// Size of the primary monitor.
+pub fn screen() -> Option<(u32, u32)> {
+    // SAFETY: takes no pointers. Returns 0 on failure.
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    (w > 0 && h > 0).then_some((w as u32, h as u32))
 }
 
 pub fn move_by(dx: i32, dy: i32) -> InputResult {

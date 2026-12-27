@@ -59,6 +59,12 @@ fn displays() -> Vec<Rect> {
         .collect()
 }
 
+/// Size of the main display, in points. While mirroring, that is all of them.
+pub fn screen() -> Option<(u32, u32)> {
+    let size = CGDisplay::main().bounds().size;
+    (size.width >= 1.0 && size.height >= 1.0).then_some((size.width as u32, size.height as u32))
+}
+
 fn native(button: Button) -> CGMouseButton {
     match button {
         Button::Left => CGMouseButton::Left,

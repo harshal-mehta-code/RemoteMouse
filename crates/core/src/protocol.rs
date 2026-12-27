@@ -143,6 +143,9 @@ pub enum ServerMessage<'a> {
         /// False while the OS is refusing synthetic input.
         input: bool,
         paused: bool,
+        /// Size of the main screen, in the pixels that `Move` counts in.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        screen: Option<(u32, u32)>,
     },
     Pong {
         ts: f64,

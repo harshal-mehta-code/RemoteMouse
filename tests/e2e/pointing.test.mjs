@@ -22,23 +22,22 @@ after(async () => {
 
 /** Turn the phone at some degrees per second about its x, y and z axes. */
 async function turn(page, rate, ms = 400) {
-    await page.evaluate(([[alpha, beta, gamma], ms]) => new Promise((done) => {
-        const started = performance.now();
-        const tick = () => {
-            window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma: 0 }));
-            window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate: { alpha, beta, gamma } }));
-            if (performance.now() - started < ms) requestAnimationFrame(tick);
-            else done();
-        };
-        tick();
-    }), [rate, ms]);
+    await page.evaluate(async ([rate, ms]) => {
+        window.rate = rate;
+        await new Promise((done) => setTimeout(done, ms));
+        window.rate = [0, 0, 0];
+    }, [rate, ms]);
+    // The pointer trails a little, by design.
+    await page.waitForTimeout(500);
 }
 
-/** A sensor at rest, as one always is running. */
+/** A sensor in a hand, which is never perfectly still. */
 const sensor = (page) => page.addInitScript(() => {
-    setInterval(() => window.dispatchEvent(new DeviceMotionEvent('devicemotion', {
-        rotationRate: { alpha: 0, beta: 0, gamma: 0 },
-    })), 100);
+    window.rate = [0, 0, 0];
+    setInterval(() => {
+        const [alpha, beta, gamma] = window.rate.map((r) => r + Math.random() - 0.5);
+        window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate: { alpha, beta, gamma } }));
+    }, 16);
 });
 
 /** `asks` is how the browser says that it needs a tap first, if it does. */
@@ -69,42 +68,77 @@ async function pointingPhone({ asks = null } = {}) {
 
 const pressed = (page) => page.locator('#point[aria-pressed=true]').waitFor();
 
-test('hold to point, let go to freeze, tap to click', async () => {
+const near = ([x, y], [wantX, wantY], slack, what) =>
+    assert.ok(Math.abs(x - wantX) < slack && Math.abs(y - wantY) < slack, `${what}: ${x}, ${y}`);
+
+test('the pointer follows the phone, and stays put for a click', async () => {
     const phone = await pointingPhone();
-    const { page, at, touch, tap } = phone;
+    const { page, at, touch } = phone;
     await pressed(page);
 
-    await turn(page, [0, 0, -60]);
-    await page.waitForTimeout(100);
-    assert.deepEqual(computer.input, [], 'nothing moves until held');
+    // The usual 28 degrees across the 1440 pixels that the test computer has.
+    await turn(page, [0, 0, -50]);
+    near(total(computer.input, 'move'), [20 * 1440 / 28, 0], 160, '20 degrees right');
 
-    const thumb = await at(0.5, 0.6);
-    await touch('touchStart', [thumb]);
-    await turn(page, [0, 0, -60]);
-    await touch('touchEnd', []);
-    await page.waitForTimeout(400);
-    const [x, y] = total(computer.input, 'move');
-    assert.ok(x > 250 && x < 1200 && Math.abs(y) < 5, `to the right: ${x}, ${y}`);
-    assert.ok(computer.input.every((l) => l.startsWith('move')), 'and no click');
+    // A thumb landing tilts the phone a little.
     computer.input.length = 0;
-
-    await turn(page, [0, 0, -60]);
-    await tap(thumb);
-    await computer.expect(/^left down\nleft up$/);
+    await touch('touchStart', [await at(0.5, 0.6)]);
+    await turn(page, [-8, 0, 0], 100);
+    await touch('touchEnd', []);
+    // With no movement in between.
+    await computer.expect(/left down\nleft up/);
     assert.deepEqual(phone.errors, []);
     await page.context().close();
 });
 
-test('tap, then hold and turn, drags; the button follows the last movement', async () => {
+test('pressing and turning drags, and the button goes first', async () => {
     const phone = await pointingPhone();
-    const { page, at, touch, tap } = phone;
+    const { page, at, touch } = phone;
     await pressed(page);
-    const thumb = await at(0.5, 0.6);
-    await tap(thumb);
-    await touch('touchStart', [thumb]);
-    await turn(page, [60, 0, 0]);
+    await touch('touchStart', [await at(0.5, 0.6)]);
+    await turn(page, [40, 0, 0]);
     await touch('touchEnd', []);
-    await computer.expect(/^left down\n(move -?\d+ -\d+\n)+left up$/);
+    await eventually(() => computer.input.includes('left up'), 'letting go');
+    const from = computer.input.indexOf('left down');
+    const dragged = total(computer.input.slice(from, computer.input.indexOf('left up')), 'move');
+    near(dragged, [0, -16 * 1440 / 28], 160, '16 degrees up');
+    await page.context().close();
+});
+
+test('holding Reposition leaves the pointer alone', async () => {
+    const phone = await pointingPhone();
+    const { page, touch } = phone;
+    await pressed(page);
+    const box = await page.getByRole('button', { name: 'Hold to reposition' }).boundingBox();
+    await touch('touchStart', [[box.x + 30, box.y + 30]]);
+    await turn(page, [0, 0, 60]);
+    await touch('touchEnd', []);
+    await page.waitForTimeout(400);
+    near(total(computer.input, 'move'), [0, 0], 40, 'still');
+    assert.ok(!computer.input.some((l) => l.includes('down')), 'and no click');
+    await page.context().close();
+});
+
+test('aiming at two corners matches pointing to the screen', async () => {
+    const phone = await pointingPhone();
+    const { page } = phone;
+    await pressed(page);
+    await page.getByRole('button', { name: 'Settings', exact: true }).tap();
+    await page.getByRole('button', { name: 'Match pointing to my screen' }).tap();
+    await page.getByText('Aim at the top left corner').waitFor();
+    await page.getByRole('button', { name: 'Set', exact: true }).tap();
+    await page.getByText('Aim at the bottom right corner').waitFor();
+    // Half as large as usual: 14 degrees wide.
+    await turn(page, [-22, 0, -35]);
+    await page.getByRole('button', { name: 'Done' }).tap();
+    await page.locator('#notice').waitFor({ state: 'hidden' });
+    await computer.expect(/move/);
+    await page.waitForTimeout(300);
+    computer.input.length = 0;
+    await turn(page, [0, 0, 25]);
+    near(total(computer.input, 'move'), [-10 * 1440 / 14, 0], 200, '10 degrees left');
+    const span = await page.evaluate(() => JSON.parse(localStorage.getItem('settings')).pointSpan);
+    assert.ok(span > 11 && span < 17, `${span} degrees`);
     await page.context().close();
 });
 
@@ -137,13 +171,11 @@ test('refusing motion access leaves a working trackpad', async () => {
 test('removing the phone on the computer also ends a direct connection', async () => {
     const phone = await pointingPhone();
     const { page, at, touch } = phone;
-    const box = await page.locator('[data-button=left]').boundingBox();
-    await touch('touchStart', [[box.x + 30, box.y + 30]]);
-    await computer.expect(/^left down$/);
+    await touch('touchStart', [await at(0.5, 0.6)]);
+    await computer.expect(/left down$/);
     computer.command('forget');
-    await computer.expect(/^left up$/);
+    await computer.expect(/left up$/);
     await page.getByText('This phone was removed on the computer.').waitFor();
-    void at;
     await page.context().close();
 });
 

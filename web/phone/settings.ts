@@ -4,6 +4,8 @@ export interface Settings {
     pointerSpeed: number;
     /** The same, for pointing with the phone. */
     pointSpeed: number;
+    /** How far to turn from one side of the screen to the other, in degrees. */
+    pointSpan: number;
     scrollSpeed: number;
     /** Content follows the fingers, as on a phone. */
     naturalScroll: boolean;
@@ -20,6 +22,8 @@ export interface Settings {
 const DEFAULTS: Settings = {
     pointerSpeed: 1,
     pointSpeed: 1,
+    // A laptop on a desk and a television across the room both look about this wide.
+    pointSpan: 28,
     scrollSpeed: 1,
     naturalScroll: true,
     tapToClick: true,

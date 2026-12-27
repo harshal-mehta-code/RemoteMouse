@@ -40,6 +40,7 @@ const connection = new Connection(
         },
         state: (state) => {
             computer = state;
+            if (state.screen) pad.screen = state.screen;
             render();
         },
         denied: (reason, retryAfter, method) => pairing.denied(reason, retryAfter, method),
@@ -62,9 +63,10 @@ const typing = new TypingPanel(outbox, settings);
 const pad = new Pad(outbox, settings, () => host.os, () => typing.clear());
 new Decks(outbox, () => host.os);
 const pairing = new Pairing((pin) => connection.pair('pin', pin));
-const pointing = new Pointing(pad, connection, secure !== null, () => render());
+const pointing = new Pointing(pad, outbox, settings, connection, secure !== null, () => render());
 const sheet = new SettingsSheet(settings, applySettings);
 sheet.onDisconnect(() => connection.stop());
+sheet.onMatch(() => pointing.match());
 sheet.onForget(() => {
     pairing.reset();
     connection.forget();
@@ -252,6 +254,7 @@ fit();
 showHost();
 applySettings();
 $('#point-speed').hidden = !secure;
+$('#point-match').hidden = !secure;
 if (secure && !secure.point) {
     app.dataset.screen = 'remote';
     render();

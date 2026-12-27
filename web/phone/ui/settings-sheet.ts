@@ -12,8 +12,6 @@ export class SettingsSheet {
     ) {
         const values = settings as unknown as Record<string, number | boolean>;
         for (const input of $$<HTMLInputElement>('input', this.dialog)) {
-            if (input.type === 'range') input.valueAsNumber = values[input.name] as number;
-            else input.checked = values[input.name] as boolean;
             input.addEventListener('input', () => {
                 values[input.name] = input.type === 'range' ? input.valueAsNumber : input.checked;
                 save('settings', this.settings);
@@ -22,7 +20,15 @@ export class SettingsSheet {
         }
         $('#vibrate-row').hidden = !buzz.supported;
 
+        const show = () => {
+            for (const input of $$<HTMLInputElement>('input', this.dialog)) {
+                if (input.type === 'range') input.valueAsNumber = values[input.name] as number;
+                else input.checked = values[input.name] as boolean;
+            }
+        };
+        show();
         $('#open-settings').addEventListener('click', () => {
+            show();
             this.dialog.showModal();
             // showModal focuses the first control, which looks like a selection.
             (document.activeElement as HTMLElement | null)?.blur();
@@ -35,6 +41,13 @@ export class SettingsSheet {
 
     onDisconnect(run: () => void): void {
         $('#disconnect').addEventListener('click', () => {
+            this.dialog.close();
+            run();
+        });
+    }
+
+    onMatch(run: () => void): void {
+        $('#point-match').addEventListener('click', () => {
             this.dialog.close();
             run();
         });

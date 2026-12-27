@@ -70,6 +70,11 @@ export class Outbox {
         }
     }
 
+    /** Send now, unless earlier data is still queued. */
+    flushIfClear(): void {
+        if (this.clear()) this.flush();
+    }
+
     private schedule(): void {
         if (this.scheduled) return;
         this.scheduled = true;

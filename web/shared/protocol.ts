@@ -50,6 +50,7 @@ export type ServerMessage =
     | { t: 'paired'; id: string }
     | { t: 'ready'; point?: PointInfo }
     | { t: 'denied'; reason: DenyReason; retryAfter: number; nonce: string }
-    | { t: 'state'; input: boolean; paused: boolean }
+    /** `screen` is the size of the main one, in the pixels the pointer moves by. */
+    | { t: 'state'; input: boolean; paused: boolean; screen?: [number, number] }
     | { t: 'pong'; ts: number }
     | { t: 'removed' };

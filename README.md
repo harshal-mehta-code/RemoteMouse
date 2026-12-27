@@ -57,14 +57,20 @@ Tap **Point** at the top of the phone to use it like a laser pointer.
 
 | Do this | Result |
 | --- | --- |
-| Hold your thumb down and point the top of the phone | Move the pointer |
-| Let go | Freeze the pointer |
-| Tap | Click where it froze |
-| Tap, then hold and point | Drag |
+| Point the top of the phone | The pointer follows, all the time |
+| Tap anywhere on the pad | Click. The pointer holds still for it |
+| Press and move | Drag |
+| Two fingers, or one along the right edge | Scroll, while the pointer waits |
+| Hold **Reposition** | Shift your grip without moving the pointer |
 
-There is nothing to calibrate: if your hand ends up at an awkward angle, let go,
-get comfortable, and hold again. Two-finger scrolling, the buttons, Media, Slides
-and the keyboard all keep working. Most phones ask to share motion the first time.
+It is ready to use for a laptop on your desk or a television across the room. To
+match your screen exactly, open the phone's settings, tap **Match pointing to my
+screen** and aim at two corners. If the pointer ends up beside where you point,
+push it against the edge of the screen and keep going until they line up.
+
+The pointer also waits while you type, or when you lay the phone down or lower
+your arm. The buttons, Media, Slides and the keyboard all keep working. Most
+phones ask to share motion the first time.
 
 Browsers only share a phone's motion with secure pages, so Point opens the same
 remote from the web (GitHub Pages). That takes internet access for a moment. What

@@ -61,9 +61,9 @@
         <li class="touch"><b>Tap</b> to click</li>
         <li class="touch"><b>Two fingers</b> to scroll or right-click</li>
         <li class="touch"><b>Tap, then hold</b> and move to drag</li>
-        <li class="aim"><b>Hold here</b> and point the top of your phone at the screen</li>
-        <li class="aim"><b>Let go</b> to freeze the pointer</li>
-        <li class="aim"><b>Tap</b> to click, <b>two fingers</b> to scroll</li>
+        <li class="aim"><b>Point</b> the top of your phone at the screen</li>
+        <li class="aim"><b>Tap anywhere</b> to click, hold and move to drag</li>
+        <li class="aim"><b>Two fingers</b> to scroll or right-click</li>
       </ul>
       <div id="strip" aria-hidden="true"></div>
       <div id="notice" role="alert" hidden>
@@ -76,6 +76,7 @@
     <section class="deck" id="deck-pointer" aria-label="Mouse buttons">
       <button type="button" data-button="left" aria-label="Left click"></button>
       <button type="button" data-button="middle" aria-label="Middle click"></button>
+      <button type="button" id="reposition">Hold to reposition</button>
       <button type="button" data-button="right" aria-label="Right click"></button>
     </section>
 
@@ -153,6 +154,7 @@
     <section>
       <label class="slider"><span>Pointer speed</span><input type="range" name="pointerSpeed" min="0.4" max="2.4" step="0.1"></label>
       <label class="slider" id="point-speed" hidden><span>Pointing speed</span><input type="range" name="pointSpeed" min="0.4" max="2.4" step="0.1"></label>
+      <button type="button" id="point-match" hidden>Match pointing to my screen</button>
       <label class="slider"><span>Scroll speed</span><input type="range" name="scrollSpeed" min="0.4" max="2.4" step="0.1"></label>
     </section>
     <section>

@@ -168,6 +168,22 @@ impl Driver for NativeDriver {
         self.enigo.text(value).map_err(text)
     }
 
+    #[cfg(windows)]
+    fn screen(&self) -> Option<(u32, u32)> {
+        super::windows::screen()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn screen(&self) -> Option<(u32, u32)> {
+        super::macos::screen()
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fn screen(&self) -> Option<(u32, u32)> {
+        let (width, height) = self.enigo.main_display().ok()?;
+        Some((width.try_into().ok()?, height.try_into().ok()?))
+    }
+
     #[cfg(target_os = "macos")]
     fn permitted(&self) -> bool {
         #[link(name = "ApplicationServices", kind = "framework")]

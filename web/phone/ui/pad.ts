@@ -1,6 +1,6 @@
 /** The trackpad surface, its scroll strip, and the mouse buttons below it. */
 import type { Button, Os } from '../../shared/protocol';
-import { GestureEngine, pointerGain, type SwipeDirection } from '../gestures';
+import { GestureEngine, pointerGain, type Phase, type SwipeDirection } from '../gestures';
 import type { Outbox } from '../outbox';
 import { load, save, type Settings } from '../settings';
 import { swipeShortcut } from '../shortcuts';
@@ -13,8 +13,8 @@ const SCROLL_RATE = 2.2;
 const STRIP_PX = 40;
 /** Distance between the strip's ridges. Matches the tile height in style.css. */
 const RIDGE_PX = 12;
-/** Turning the phone this far settles that a press is not a tap, in degrees. */
-const AIM_DEGREES = 2.5;
+/** The computer's screen, until it says otherwise. */
+const USUAL_SCREEN: [number, number] = [1512, 982];
 
 export class Pad {
     private readonly pad = $('#pad');
@@ -23,10 +23,15 @@ export class Pad {
     private readonly contacts = new Map<number, HTMLElement>();
     private readonly engine: GestureEngine;
     /** Moves the pointer by how the phone is turned, while pointing. */
-    readonly wand = new Wand((dx, dy) => {
-        this.engine.aimedBy(dx, dy);
-        this.outbox.move(dx * this.settings.pointSpeed, dy * this.settings.pointSpeed);
-    });
+    readonly wand = new Wand(
+        (dx, dy) => {
+            const pixels = (this.screen[0] / this.settings.pointSpan) * this.settings.pointSpeed;
+            this.outbox.move(dx * pixels, dy * pixels);
+        },
+        () => this.engine.press(),
+    );
+    /** Size of the computer's screen, in the pixels that the pointer moves by. */
+    screen = USUAL_SCREEN;
     private lastMove = 0;
     /** How far the ridges have rolled. Kept between strokes, so they never jump. */
     private stripRoll = 0;
@@ -50,18 +55,20 @@ export class Pad {
                 swipe: (direction) => this.swipe(direction),
                 phase: (phase) => {
                     this.pad.dataset.phase = phase;
-                    const steering = this.engine.aiming && (phase === 'move' || phase === 'drag');
-                    if (steering) this.wand.start();
-                    else this.wand.stop();
-                    if (phase === 'drag') buzz(25);
+                    if (this.engine.aiming) this.steady(phase);
+                    if (phase === 'drag') buzz(this.engine.aiming ? 8 : 25);
                     if (phase === 'move' || phase === 'scroll') this.learned();
                 },
-                tapped: () => buzz(8),
+                tapped: () => {
+                    buzz(8);
+                    if (this.engine.aiming) this.learned();
+                },
             },
             settings,
         );
         this.listen();
-        $$('#deck-pointer button').forEach((b) => this.listenButton(b));
+        $$('#deck-pointer [data-button]').forEach((b) => this.listenButton(b));
+        this.listenReposition($('#reposition'));
         this.setAiming(false);
     }
 
@@ -69,16 +76,29 @@ export class Pad {
     setAiming(aiming: boolean): void {
         this.cancel();
         this.engine.aiming = aiming;
+        this.wand.realign();
         this.pad.classList.toggle('aiming', aiming);
+        $('#app').classList.toggle('pointing', aiming);
         const hints = $('#hints');
         hints.classList.remove('done');
         hints.hidden = load(this.hintsKey) === true;
     }
 
     /** The phone turned, by degrees per second about each of its axes. */
-    turn(rate: [number, number, number], seconds: number, t: number): void {
-        this.wand.turn(rate, seconds, t);
-        if (this.wand.turned > AIM_DEGREES) this.engine.aim();
+    turn(rate: [number, number, number], seconds: number): void {
+        this.wand.turn(rate, seconds);
+        // Readings come once per frame already. Waiting for one only adds lag.
+        this.outbox.flushIfClear();
+    }
+
+    /** Keep the pointer still while fingers are busy. */
+    private steady(phase: Phase): void {
+        if (phase === 'pending') this.wand.hold(this.contacts.size > 1);
+        else if (phase === 'idle') {
+            // Lifting the thumb must not nudge what was dragged, either.
+            this.wand.hold();
+            this.wand.release();
+        } else if (phase !== 'drag') this.wand.hold(true);
     }
 
     private get hintsKey(): string {
@@ -113,11 +133,13 @@ export class Pad {
                 this.engine.stopFling();
                 this.stripPointer = { id: event.pointerId, y };
                 this.strip.classList.add('active');
+                this.wand.hold(true);
                 return;
             }
             this.show(event.pointerId, x, y);
-            this.wand.press();
             this.engine.down(event.pointerId, x, y, event.timeStamp);
+            // The phase does not change again for a second finger.
+            if (this.engine.aiming && this.pad.dataset.phase === 'pending') this.steady('pending');
         });
 
         this.pad.addEventListener('pointermove', (event) => {
@@ -183,6 +205,7 @@ export class Pad {
             if (!this.heldButtons.delete(button)) return;
             element.classList.remove('held');
             this.sendButton(button, false);
+            this.wand.release();
         };
         element.addEventListener('mousedown', (event) => event.preventDefault());
         element.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -193,6 +216,7 @@ export class Pad {
             this.heldButtons.set(button, release);
             this.engine.stopFling();
             buzz(8);
+            this.wand.hold();
             this.sendButton(button, true);
         });
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -202,6 +226,21 @@ export class Pad {
             if (event.detail !== 0) return;
             this.sendButton(button, true);
             this.sendButton(button, false);
+        });
+    }
+
+    /** Lets go of the pointer while held, to shift one's grip. */
+    private listenReposition(element: HTMLElement): void {
+        element.addEventListener('contextmenu', (event) => event.preventDefault());
+        element.addEventListener('pointerdown', (event) => {
+            element.setPointerCapture(event.pointerId);
+            element.classList.add('held');
+            buzz(8);
+            this.wand.hold(true);
+        });
+        element.addEventListener('lostpointercapture', () => {
+            element.classList.remove('held');
+            this.wand.realign();
         });
     }
 
@@ -231,6 +270,7 @@ export class Pad {
     }
 
     private endStrip(): void {
+        if (this.stripPointer) this.wand.release();
         this.stripPointer = null;
         this.strip.classList.remove('active');
     }
