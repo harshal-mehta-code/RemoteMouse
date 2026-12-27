@@ -80,6 +80,8 @@ test('touch gestures', async (t) => {
     await t.test('move', async () => {
         await slide([await at(0.2, 0.3)], [await at(0.7, 0.3)]);
         await eventually(() => total(computer.input, 'move')[0] > 150, 'movement');
+        // The pointer glides on for a moment after the finger stops.
+        await phone.page.waitForTimeout(150);
         assert.ok(computer.input.every((l) => l.startsWith('move')));
         assert.equal(total(computer.input, 'move')[1], 0);
         computer.input.length = 0;

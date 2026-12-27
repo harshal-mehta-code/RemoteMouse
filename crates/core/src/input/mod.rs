@@ -4,6 +4,7 @@
 //! pinch becomes a zoom) and runs on one dedicated thread. [`Driver`] is the
 //! thin layer that talks to the OS.
 
+mod glide;
 mod keys;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -17,8 +18,9 @@ pub use keys::Key;
 pub use native::NativeDriver;
 
 use crate::protocol::{clamp_delta, Button, InputMessage, Modifier};
+use glide::Glide;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 /// Finger travel, in phone pixels, per zoom step. On macOS a step is a whole
@@ -126,6 +128,15 @@ fn run<D: Driver>(
             ready.send_if_modified(|r| std::mem::replace(r, worker.is_some()) != worker.is_some());
         }
 
+        if let Some(worker) = worker.as_mut().filter(|w| w.glide.active()) {
+            // Sleeping is more precise than waiting on the channel, which on
+            // Windows can take 16 ms.
+            std::thread::sleep(glide::TICK);
+            worker.handle(rx.try_iter().collect());
+            worker.glide_on();
+            continue;
+        }
+
         let zooming = worker.as_ref().is_some_and(|w| w.zoom_held);
         let first_command = match rx.recv_timeout(if zooming { ZOOM_RELEASE } else { IDLE_CHECK }) {
             Ok(command) => command,
@@ -146,32 +157,25 @@ fn run<D: Driver>(
         let Some(worker) = &mut worker else { continue };
         let mut batch = vec![first_command];
         batch.extend(rx.try_iter());
-        for command in coalesce(batch) {
-            match command {
-                Command::Input(session, message) => worker.apply(session, &message),
-                Command::Release(session) => worker.release(session),
-            }
-        }
+        worker.handle(batch);
+        worker.glide_on();
     }
 }
 
-/// Merge runs of movement that queued up behind something slow, so the pointer
-/// jumps to where the finger is instead of replaying a backlog.
+/// Merge runs of scrolling that queued up behind something slow, so the page
+/// jumps to where the finger is instead of replaying a backlog. [`Glide`] does
+/// this for the pointer, and needs to see how movement arrived.
 fn coalesce(batch: Vec<Command>) -> Vec<Command> {
-    use InputMessage::{Move, Scroll};
+    use InputMessage::Scroll;
     let mut out: Vec<Command> = Vec::with_capacity(batch.len());
     for command in batch {
         if let (Some(Command::Input(a, last)), Command::Input(b, next)) = (out.last_mut(), &command)
         {
             if a == b {
-                match (last, next) {
-                    (Move { dx, dy }, Move { dx: x, dy: y })
-                    | (Scroll { dx, dy }, Scroll { dx: x, dy: y }) => {
-                        *dx += x;
-                        *dy += y;
-                        continue;
-                    }
-                    _ => {}
+                if let (Scroll { dx, dy }, Scroll { dx: x, dy: y }) = (last, next) {
+                    *dx += x;
+                    *dy += y;
+                    continue;
                 }
             }
         }
@@ -187,6 +191,7 @@ pub struct Worker<D> {
     zoom_travel: f64,
     /// Whether the zoom modifier is down, waiting for the pinch to finish.
     zoom_held: bool,
+    glide: Glide,
     warned: bool,
 }
 
@@ -197,6 +202,7 @@ impl<D: Driver> Worker<D> {
             held: Vec::new(),
             zoom_travel: 0.0,
             zoom_held: false,
+            glide: Glide::new(Instant::now()),
             warned: false,
         }
     }
@@ -211,17 +217,45 @@ impl<D: Driver> Worker<D> {
         }
     }
 
+    fn handle(&mut self, batch: Vec<Command>) {
+        for command in coalesce(batch) {
+            match command {
+                Command::Input(session, message) => self.apply(session, &message),
+                Command::Release(session) => self.release(session),
+            }
+        }
+    }
+
+    /// Move the pointer as far as it should have come by now.
+    fn glide_on(&mut self) {
+        let step = self.glide.step(Instant::now());
+        self.move_by(step);
+    }
+
+    /// Get the pointer to where the finger is, before anything else happens.
+    fn end_glide(&mut self) {
+        let rest = self.glide.finish();
+        self.move_by(rest);
+    }
+
+    fn move_by(&mut self, (dx, dy): (i32, i32)) {
+        if (dx, dy) != (0, 0) {
+            let result = self.driver.move_by(dx, dy);
+            self.check(result);
+        }
+    }
+
     pub fn apply(&mut self, session: SessionId, message: &InputMessage) {
+        if !matches!(message, InputMessage::Move { .. }) {
+            self.end_glide();
+        }
         if !matches!(message, InputMessage::Zoom { .. }) {
             self.end_zoom();
         }
         match message {
             InputMessage::Move { dx, dy } => {
-                let (dx, dy) = (clamp_delta(*dx) as i32, clamp_delta(*dy) as i32);
-                if (dx, dy) != (0, 0) {
-                    let result = self.driver.move_by(dx, dy);
-                    self.check(result);
-                }
+                self.glide
+                    .push(clamp_delta(*dx), clamp_delta(*dy), Instant::now());
             }
             InputMessage::Button { button, down } => self.button(session, *button, *down),
             InputMessage::Scroll { dx, dy } => {
@@ -261,6 +295,7 @@ impl<D: Driver> Worker<D> {
     }
 
     pub fn release(&mut self, session: SessionId) {
+        self.end_glide();
         self.end_zoom();
         let buttons: Vec<Button> = self
             .held
@@ -416,6 +451,7 @@ mod tests {
         for session in released {
             worker.release(*session);
         }
+        worker.end_glide();
         rx.try_iter().collect()
     }
 
@@ -520,24 +556,34 @@ mod tests {
     }
 
     #[test]
-    fn queued_movement_merges_without_crossing_other_input() {
-        let mv = |dx| Command::Input(1, InputMessage::Move { dx, dy: 1.0 });
+    fn queued_scrolling_merges_without_crossing_other_input() {
+        let scroll = |session, dy| Command::Input(session, InputMessage::Scroll { dx: 0.0, dy });
         let merged = coalesce(vec![
-            mv(1.0),
-            mv(2.0),
+            scroll(1, 1.0),
+            scroll(1, 2.0),
             Command::Input(1, button(Button::Left, true)),
-            mv(3.0),
-            Command::Input(2, InputMessage::Move { dx: 9.0, dy: 0.0 }),
+            scroll(1, 3.0),
+            scroll(2, 9.0),
         ]);
-        let dxs: Vec<f64> = merged
+        let dys: Vec<f64> = merged
             .iter()
             .filter_map(|c| match c {
-                Command::Input(_, InputMessage::Move { dx, .. }) => Some(*dx),
+                Command::Input(_, InputMessage::Scroll { dy, .. }) => Some(*dy),
                 _ => None,
             })
             .collect();
-        assert_eq!(dxs, [3.0, 3.0, 9.0]);
+        assert_eq!(dys, [3.0, 3.0, 9.0]);
         assert_eq!(merged.len(), 4);
+    }
+
+    #[test]
+    fn a_click_waits_for_the_pointer_to_arrive() {
+        let mv = |dx| (1, InputMessage::Move { dx, dy: 0.0 });
+        let log = play(
+            &[mv(5.0), mv(80.0), (1, button(Button::Left, true)), mv(7.0)],
+            &[],
+        );
+        assert_eq!(log, ["move 85 0", "left down", "move 7 0"]);
     }
 
     #[test]
