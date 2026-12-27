@@ -34,6 +34,8 @@ const REFRESH_MS = 3000;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+const addressButtons = document.querySelectorAll<HTMLElement>('.address');
+
 let state: Snapshot;
 /** Whether the user asked for the code even though phones are already paired. */
 let pairing = false;
@@ -73,14 +75,17 @@ function render(): void {
     const pairable = qr !== null && url !== null;
     const showCode = pairable && (pairing || devices.length === 0);
     $('pair').hidden = !showCode;
-    $('pair-another').hidden = !pairable || showCode;
+    $('connect').hidden = !pairable || showCode;
     // Makes room for the code.
     $('forget-after').hidden = showCode;
     $('forget-after').querySelector('select')!.value = String(state.forgetAfterDays ?? '');
     if (pairable) {
-        $('pair-lead').textContent = 'Scan with your phone’s camera, on the same Wi-Fi';
+        $('pair-lead').textContent =
+            devices.length > 0
+                ? 'Scan to open the remote. New phones are paired, too'
+                : 'Scan with your phone’s camera, on the same Wi-Fi';
         $('qr').replaceChildren(drawQr(qr));
-        $('url').textContent = url.replace('http://', '');
+        for (const button of addressButtons) button.textContent = url.replace('http://', '');
         $('pin').textContent = `${pin.slice(0, 3)} ${pin.slice(3)}`;
     }
 
@@ -174,15 +179,14 @@ autostart.addEventListener('change', async () => {
     }
 });
 
-$('url').addEventListener('click', async () => {
-    const button = $('url');
+addressButtons.forEach((button) => button.addEventListener('click', async () => {
     const address = button.textContent!;
     await navigator.clipboard.writeText(`http://${address}`);
     button.textContent = 'Copied';
     setTimeout(() => {
         if (button.textContent === 'Copied') button.textContent = address;
     }, 1200);
-});
+}));
 
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') void invoke('hide');

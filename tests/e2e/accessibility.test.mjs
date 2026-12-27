@@ -102,7 +102,7 @@ for (const colorScheme of ['light', 'dark']) {
     test(`the window on the computer passes an audit in ${colorScheme}`, async () => {
         const { page, errors } = await openPanel(computer, { colorScheme });
         await audit(page, 'phones');
-        await page.getByRole('button', { name: 'Pair another phone' }).click();
+        await page.getByRole('button', { name: 'Connect a phone' }).click();
         await audit(page, 'pairing');
         assert.deepEqual(errors, []);
         await page.context().close();

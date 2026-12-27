@@ -40,6 +40,12 @@ test('how long unused phones are kept can be changed and turned off', async () =
     await choice.selectOption('after a week');
     await eventually(() => computer.state.forgetAfterDays === 7);
     assert.equal(computer.state.devices.length, 1, 'a phone just used stays');
+
+    // Someone who closed the page on their phone needs a way back.
+    const address = new URL(computer.state.url).host;
+    await page.locator('#connect').getByText(address).waitFor();
+    await page.getByRole('button', { name: 'Connect a phone' }).click();
+    await page.locator('#qr').waitFor();
     assert.deepEqual(errors, []);
     await page.context().close();
 });

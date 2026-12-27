@@ -290,6 +290,12 @@ svg {
     width: 100%;
 }
 
+#connect p {
+    margin-top: 10px;
+    text-align: center;
+    color: var(--dim);
+}
+
 /* --- Footer -------------------------------------------------------------- */
 
 footer {

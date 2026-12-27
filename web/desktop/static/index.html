@@ -34,13 +34,16 @@
           <option value="">never</option>
         </select>
       </label>
-      <button type="button" id="pair-another">Pair another phone</button>
+      <div id="connect">
+        <button type="button" id="pair-another">Connect a phone</button>
+        <p>Paired phones can also just open <button type="button" class="link address" title="Copy address"></button></p>
+      </div>
     </section>
 
     <section id="pair" hidden>
       <p id="pair-lead"></p>
       <div id="qr" role="img" aria-label="Pairing code"></div>
-      <p id="manual">No camera? Open <button type="button" class="link" id="url" title="Copy address"></button> and type</p>
+      <p id="manual">No camera? Open <button type="button" class="link address" id="url" title="Copy address"></button> and type</p>
       <p id="pin"></p>
       <button type="button" class="link" id="renew" title="Replaces both the code and the PIN. Paired phones stay paired.">Get a new code</button>
       <label id="network" hidden>Network <select></select></label>
