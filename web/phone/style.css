@@ -249,7 +249,7 @@ main {
     display: none;
 }
 
-/* The pointer follows the phone. */
+/* Turning the phone moves the pointer, too. */
 #pad.aiming {
     background: radial-gradient(circle at 50% 0, rgb(255 203 71 / 0.1), transparent 70%) var(--pad);
 }
@@ -401,7 +401,7 @@ main {
     flex-direction: row;
 }
 
-#app.no-buttons:not(.pointing)[data-deck] #deck-pointer {
+#app.no-buttons[data-deck] #deck-pointer {
     display: none;
 }
 
@@ -422,21 +422,6 @@ main {
     height: 22px;
     border-radius: 3px;
     background: var(--dim);
-}
-
-/* While pointing, the whole pad is the left button. */
-#app:not(.pointing) #reposition,
-#app.pointing #deck-pointer [data-button='left'],
-#app.pointing #deck-pointer [data-button='middle'] {
-    display: none;
-}
-
-#app.pointing #reposition {
-    flex: 2;
-}
-
-#app.pointing [data-button='right']::before {
-    content: 'Right click';
 }
 
 #deck-pointer .held {

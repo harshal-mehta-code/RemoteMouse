@@ -44,8 +44,6 @@ const MULTI_TAP_MS = 320;
 /** How long a tapped button stays down, waiting to see if a drag follows. */
 const TAP_DRAG_MS = 160;
 const HOLD_MS = 420;
-/** When aiming, how long to wait for a second finger before pressing. */
-const PRESS_MS = 80;
 const SCROLL_START = 5;
 const ZOOM_START = 12;
 const SWIPE_START = 36;
@@ -70,11 +68,6 @@ export class GestureEngine {
     private contacts = new Map<number, Contact>();
     private current: Phase = 'idle';
     private startedAt = 0;
-    /**
-     * Whether the phone itself moves the pointer. One finger anywhere is then
-     * the left button, down and up with it. More fingers do what they always do.
-     */
-    aiming = false;
     private mostFingers = 0;
     private origin = { x: 0, y: 0, spread: 0 };
     private lastSpread = 0;
@@ -107,9 +100,7 @@ export class GestureEngine {
             this.setPhase('pending');
             this.continuesTap = this.tapHeld;
             clearTimeout(this.tapTimer);
-            if (this.aiming) {
-                this.holdTimer = setTimeout(() => this.press(), PRESS_MS);
-            } else if (this.options.holdToDrag && !this.continuesTap) {
+            if (this.options.holdToDrag && !this.continuesTap) {
                 this.holdTimer = setTimeout(() => this.beginDrag(), HOLD_MS);
             }
         } else {
@@ -144,7 +135,7 @@ export class GestureEngine {
                 break;
             case 'drag':
                 // Only the finger that started it, which stays first in the map.
-                if (!this.aiming && this.contacts.keys().next().value === id) this.out.move(dx, dy);
+                if (this.contacts.keys().next().value === id) this.out.move(dx, dy);
                 break;
             case 'scroll':
                 this.scrollBy(dx / count, dy / count, t);
@@ -177,21 +168,12 @@ export class GestureEngine {
         if (phase === 'drag') {
             this.tapHeld = false;
             this.out.button('left', false);
-        } else if (this.aiming && phase === 'pending' && this.mostFingers === 1) {
-            this.out.tapped(1);
-            this.out.button('left', true);
-            this.out.button('left', false);
         } else if (phase === 'pending' && t - this.startedAt <= limit) {
             this.tap(this.mostFingers);
         } else if (this.continuesTap) {
             this.releaseTap();
         }
         this.continuesTap = false;
-    }
-
-    /** Press now: no second finger came, or the pointer is about to move. */
-    press(): void {
-        if (this.aiming && this.current === 'pending' && this.mostFingers === 1) this.beginDrag();
     }
 
     /** Abandon everything: the system took the touch, or the connection dropped. */
@@ -212,7 +194,6 @@ export class GestureEngine {
     // --- Deciding what a gesture is ---------------------------------------
 
     private resolveOne(t: number): void {
-        if (this.aiming) return; // The thumb presses. It does not steer.
         if (this.mostFingers > 1) return; // What is left of a multi-finger tap.
         const { x, y } = this.measure();
         const travel = Math.hypot(x - this.origin.x, y - this.origin.y);

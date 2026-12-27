@@ -8,17 +8,12 @@ const RADIANS = Math.PI / 180;
 /** A phone in a hand: `noise` is its trembling, in degrees per second. */
 function setup(beta = 20, gamma = 0) {
     const at = { x: 0, y: 0 };
-    const events: string[] = [];
     let seed = 11;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
-    const wand = new Wand(
-        (dx, dy) => {
-            at.x += dx;
-            at.y += dy;
-            events.push('move');
-        },
-        () => events.push('broke'),
-    );
+    const wand = new Wand((dx, dy) => {
+        at.x += dx;
+        at.y += dy;
+    });
     wand.tilt(beta, gamma);
     /** Turn steadily, at 60 readings a second. */
     const turn = (rate: Vector, ms: number, noise = 1) => {
@@ -28,8 +23,8 @@ function setup(beta = 20, gamma = 0) {
     };
     const settle = () => turn([0, 0, 0], 700);
     settle();
-    at.x = at.y = events.length = 0;
-    return { wand, at, turn, settle, events };
+    at.x = at.y = 0;
+    return { wand, at, turn, settle };
 }
 
 /** Turning to the right about the true vertical, as the phone's sensor sees it. */
@@ -78,91 +73,79 @@ test('a sweep is followed closely', () => {
     assert.ok(at.x > 28, `behind by ${30 - at.x} degrees`);
 });
 
-test('trembling is mostly smoothed away', () => {
-    const { wand, at } = setup(0);
-    const seen: number[] = [];
-    for (let i = 0; i < 300; i++) {
-        // 9 Hz, by a tenth of a degree either way.
-        const rate = 0.1 * 2 * Math.PI * 9 * Math.cos((2 * Math.PI * 9 * i) / 60);
-        wand.turn([0, 0, rate], 1 / 60);
-        if (i > 60) seen.push(at.x);
+test('a hand that is never still does not move a parked pointer', () => {
+    const { wand, at, turn, settle } = setup(0);
+    turn([0, 0, -40], 400);
+    settle();
+    const parked = { ...at };
+    // A minute of swaying by a degree and trembling by a tenth.
+    for (let i = 0; i < 3600; i++) {
+        const t = i / 60;
+        const wave = (degrees: number, hz: number) =>
+            degrees * 2 * Math.PI * hz * Math.cos(2 * Math.PI * hz * t);
+        wand.turn([wave(0.6, 0.23) + wave(0.1, 8), 0, wave(1, 0.15) + wave(0.1, 9)], 1 / 60);
     }
-    const swing = Math.max(...seen) - Math.min(...seen);
-    assert.ok(swing < 0.2 * 0.5, `${swing} of 0.2 degrees`);
-});
-
-test('a press keeps the pointer where it was just before the thumb landed', () => {
-    const { wand, at, turn, settle, events } = setup();
-    turn([0, 0, -20], 500);
+    assert.deepEqual(at, parked);
+    turn([0, 0, -40], 400);
     settle();
-    const aimed = { ...at };
-    turn([-8, 0, 0], 50);
-    wand.hold();
-    near(at, aimed.x, aimed.y, 0.1, 'undone:');
-    const pressed = { ...at };
-    turn([-10, 0, 0], 80);
-    wand.release();
-    turn([14, 0, 0], 80);
-    assert.deepEqual(at, pressed, 'and a second tap lands there, too');
-    turn([0, 0, 0], 1000);
-    assert.ok(!events.includes('broke'));
+    near(at, parked.x + 16, parked.y, 1.6, 'a clear turn moves it on:');
 });
 
-test('a clear movement while pressed drags, without losing alignment', () => {
-    const { wand, at, turn, settle, events } = setup();
-    wand.hold();
-    events.length = 0;
-    turn([0, 0, -30], 400);
-    settle();
-    assert.equal(events[0], 'broke', 'told before anything moves');
-    // The phone is tilted up by 20 degrees, so its z axis is not quite vertical.
-    near(at, 12 * Math.cos(20 * RADIANS), 0, 0.5);
+test('leaving a parked spot starts smoothly', () => {
+    const { wand, at } = setup(0);
+    let [last, biggest] = [at.x, 0];
+    for (let i = 0; i < 30; i++) {
+        wand.turn([0, 0, -30], 1 / 60);
+        biggest = Math.max(biggest, at.x - last);
+        last = at.x;
+    }
+    // Half a degree per reading is what the phone itself does.
+    assert.ok(biggest < 0.85, `${biggest} degrees at once`);
+    assert.ok(at.x > 14, `and catches up: ${at.x}`);
 });
 
-test('scrolling holds the pointer firmly, and it returns to where the phone points', () => {
-    const { wand, at, turn } = setup(0);
-    wand.hold(true);
-    const { x } = at;
+test('while touched, turning does nothing, then or later', () => {
+    const { wand, at, turn, settle } = setup(0);
     turn([0, 0, -20], 500);
-    assert.equal(at.x, x);
-    wand.release();
-    turn([0, 0, 0], 1200);
-    near(at, 10, 0, 0.6);
-});
-
-test('repositioning does not move the pointer, then or later', () => {
-    const { wand, at, turn } = setup(0);
-    wand.hold(true);
+    wand.touch();
     const { x, y } = at;
     turn([30, 0, -30], 500);
-    wand.realign();
-    turn([0, 0, 0], 1000);
-    near(at, x, y, 0.3);
+    wand.lift();
+    settle();
+    assert.deepEqual(at, { x, y });
+    turn([0, 0, -30], 500);
+    settle();
+    near(at, x + 15, y, 1, 'and it goes on from there:');
 });
 
-test('lying on a table: the sensor’s own drift is learned, and a bump is ignored', () => {
+test('a thumb landing mid-turn does not nudge the pointer', () => {
+    const { wand, at, turn } = setup(0);
+    turn([0, 0, -30], 500);
+    turn([0, 0, 0], 60, 0);
+    turn([-8, 0, 0], 50, 0);
+    const nudged = at.y;
+    wand.steady();
+    assert.ok(nudged > 0.1 && at.y < nudged / 2, `${nudged}, then ${at.y}`);
+});
+
+test('lying on a table reveals the drift of the sensor, which is then removed', () => {
     const { at, turn } = setup(0);
     const drift: Vector = [0.4, -0.3, 0.6];
-    turn(drift, 4000, 0.05);
-    const rested = { ...at };
     turn(drift, 60_000, 0.05);
-    turn([0.4, -0.3, 20], 60);
-    turn(drift, 3000, 0.05);
-    assert.deepEqual(at, rested);
-    turn([0.4, -0.3, -29.4], 500);
-    turn(drift, 1000, 1);
-    near(at, rested.x + 14, rested.y, 1.6, 'picked up:');
+    const rested = { ...at };
+    turn([0.4, -0.3, -29.4], 1000);
+    turn(drift, 1000);
+    near(at, rested.x + 30, rested.y, 0.6);
 });
 
 test('lowering an arm leaves the pointer alone', () => {
-    const { wand, at, turn } = setup(0);
+    const { wand, at, turn, settle } = setup(0);
     wand.tilt(-70, 0);
     turn([0, 0, 0], 50);
-    const { x, y } = at;
+    const before = { ...at };
     turn([-60, 0, 0], 500);
     turn([60, 0, 0], 500);
-    assert.deepEqual(at, { x, y });
     wand.tilt(0, 0);
-    turn([0, 0, 0], 1000);
-    near(at, 0, 0, 0.6, 'and it is still aligned:');
+    settle();
+    near(at, before.x, before.y, 0.1);
 });

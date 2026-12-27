@@ -73,8 +73,9 @@ export class Motion {
         const t = event.timeStamp;
         const seconds = this.last === null ? 0 : (t - this.last) / 1000;
         this.last = t;
-        // A longer gap means the page was asleep. Do not guess what happened.
-        if (seconds <= 0 || seconds > 0.1) return;
+        // Browsers stutter, but after a longer gap the page was asleep. Do not
+        // guess what happened.
+        if (seconds <= 0 || seconds > 0.25) return;
         // Despite the names shared with `deviceorientation`, these are the
         // turning rates about the phone's x, y and z axes, in that order.
         this.listener.turn([rate.alpha, rate.beta, rate.gamma], seconds);

@@ -125,7 +125,7 @@ export class Pointing {
         save('settings', this.settings);
         // The phone points at that corner, so take the pointer there. The edges
         // stop it, wherever it was.
-        this.pad.wand.realign();
+        this.pad.wand.park();
         this.outbox.move(width, height);
         this.obstacle = null;
         this.changed();
