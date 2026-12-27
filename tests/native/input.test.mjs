@@ -107,6 +107,8 @@ test('real input', async (t) => {
             }));
             throw new Error(`${e.message}: ${JSON.stringify(where)}`);
         });
+        // The pointer glides on for a moment after the finger stops.
+        await phone.page.waitForTimeout(200);
         const [x, y] = await target.evaluate(() => window.at);
         await slide([await at(0.3, 0.3)], [await at(0.6, 0.3)]);
         await phone.page.waitForTimeout(200);
